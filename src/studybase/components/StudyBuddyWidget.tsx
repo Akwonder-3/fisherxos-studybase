@@ -77,6 +77,20 @@ export const StudyBuddyWidget: React.FC = () => {
       };
       setMessages(prev => [...prev, aiMsg]);
     } catch {
+      setMessages(prev => [
+        ...prev,
+        {
+          id: (Date.now() + 1).toString(),
+          sender: 'ai',
+          text: "Sorry, I encountered an issue connecting to StudyBuddy AI.",
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        }
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <>
       <button
@@ -149,17 +163,3 @@ export const StudyBuddyWidget: React.FC = () => {
     </>
   );
 };
-
-      setMessages(prev => [
-        ...prev,
-        {
-          id: (Date.now() + 1).toString(),
-          sender: 'ai',
-          text: "Sorry, I encountered an issue connecting to StudyBuddy AI.",
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        }
-      ]);
-    } finally {
-      setLoading(false);
-    }
-  };
