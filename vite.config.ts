@@ -4,6 +4,11 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  server: {
+    host: true,
+    port: 5173,
+    strictPort: true,
+  },
   plugins: [
     react(),
     VitePWA({
@@ -30,3 +35,4 @@ export default defineConfig({
     })
   ],
 });
+

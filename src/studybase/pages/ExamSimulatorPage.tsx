@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
-import { Award, Trophy, Sparkles, Play } from 'lucide-react';
+import { Award, Trophy } from 'lucide-react';
 import { useStudyBase } from '../context/StudyBaseContext';
-import { askStudyBuddyAI } from '../config/geminiClient';
 
 export const ExamSimulatorPage: React.FC = () => {
-  const { userProfile, incrementAiQuota } = useStudyBase();
+  useStudyBase();
   const [examMode, setExamMode] = useState('curriculum');
-  const [questions, setQuestions] = useState([
+  const [questions] = useState([
     { id: '1', question: 'What is the standard first-line management for PPH in Ghana?', options: ['Transfusion', 'Fundal massage', 'Iron tabs', 'Catheter'], correctIndex: 1, rationale: 'Fundal massage stimulates contraction.' }
   ]);
   const [currentIndex, setCurrentIndex] = useState(0);

@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { UserCircle, Building2, ShieldCheck, Download, Upload, Zap, CreditCard } from 'lucide-react';
+import { UserCircle, Building2, ShieldCheck, Zap, CreditCard } from 'lucide-react';
 import { useStudyBase } from '../context/StudyBaseContext';
-import { GHANA_INSTITUTIONS, GHANA_GOVERNING_COUNCILS, GHS_TIERS } from '../config/ghanaAcademics';
+import { GHANA_GOVERNING_COUNCILS, GHS_TIERS } from '../config/ghanaAcademics';
 
 export const ProfilePage: React.FC = () => {
-  const { userProfile, updateUserProfile, aiQuotaUsed, aiQuotaMax, exportBackupJson, importBackupJson } = useStudyBase();
+  const { userProfile, updateUserProfile, aiQuotaUsed, aiQuotaMax, exportBackupJson } = useStudyBase();
   const [selectedCouncil, setSelectedCouncil] = useState(localStorage.getItem('studybase_v1_council') || 'nmc');
   const [currentTier, setCurrentTier] = useState(localStorage.getItem('studybase_v1_ghs_tier') || 'free');
   const [isModalOpen, setIsModalOpen] = useState(false);

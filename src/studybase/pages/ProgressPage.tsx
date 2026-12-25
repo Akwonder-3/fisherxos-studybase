@@ -1,9 +1,9 @@
 import React from 'react';
-import { TrendingUp, Award, Clock, CheckCircle2, BarChart2 } from 'lucide-react';
+import { TrendingUp, Award, BarChart2 } from 'lucide-react';
 import { useStudyBase } from '../context/StudyBaseContext';
 
 export const ProgressPage: React.FC = () => {
-  const { userProfile } = useStudyBase();
+  useStudyBase();
   const examHistory = JSON.parse(localStorage.getItem('studybase_v1_exam_history') || '[]');
 
   return (

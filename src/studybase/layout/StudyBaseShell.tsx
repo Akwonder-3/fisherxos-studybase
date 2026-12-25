@@ -9,16 +9,16 @@ export const StudyBaseShell: React.FC<{ children: React.ReactNode; currentTab: V
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const { theme, setTheme, cellularSync, setCellularSync, wifiSync, setWifiSync, userProfile, exportBackupJson, importBackupJson } = useStudyBase();
 
-  const navItems: { id: ViewTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'overview', label: 'Overview', icon: <LayoutDashboard size={20} /> },
-    { id: 'timetable', label: 'Timetable', icon: <Calendar size={20} /> },
-    { id: 'study-space', label: 'Study Space', icon: <BookOpen size={20} /> },
-    { id: 'video-library', label: 'Video Library', icon: <Video size={20} /> },
-    { id: 'note-pad', label: 'Note Pad', icon: <FileText size={20} /> },
-    { id: 'research', label: 'Research', icon: <FlaskConical size={20} /> },
-    { id: 'exam-simulator', label: 'Exam Simulator', icon: <Award size={20} /> },
-    { id: 'progress', label: 'Progress', icon: <TrendingUp size={20} /> },
-    { id: 'profile', label: 'Profile', icon: <UserCircle size={20} /> },
+  const navItems: { id: ViewTab; label: string; icon: React.ReactNode; category: string }[] = [
+    { id: 'overview', label: 'Overview', icon: <LayoutDashboard size={20} />, category: 'CATEGORY 1 • DASHBOARD' },
+    { id: 'timetable', label: 'Timetable', icon: <Calendar size={20} />, category: 'CATEGORY 1 • DASHBOARD' },
+    { id: 'study-space', label: 'Study Space', icon: <BookOpen size={20} />, category: 'CATEGORY 2 • NOTE PAD' },
+    { id: 'video-library', label: 'Video Library', icon: <Video size={20} />, category: 'CATEGORY 2 • NOTE PAD' },
+    { id: 'note-pad', label: 'Note Pad', icon: <FileText size={20} />, category: 'CATEGORY 2 • NOTE PAD' },
+    { id: 'research', label: 'Research Lab', icon: <FlaskConical size={20} />, category: 'CATEGORY 3 • RESEARCH & EXAMS' },
+    { id: 'exam-simulator', label: 'Exam Simulator', icon: <Award size={20} />, category: 'CATEGORY 3 • RESEARCH & EXAMS' },
+    { id: 'progress', label: 'Progress & Analytics', icon: <TrendingUp size={20} />, category: 'CATEGORY 3 • RESEARCH & EXAMS' },
+    { id: 'profile', label: 'Student Profile', icon: <UserCircle size={20} />, category: 'CATEGORY 4 • SETTINGS' },
   ];
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -48,6 +48,47 @@ export const StudyBaseShell: React.FC<{ children: React.ReactNode; currentTab: V
           <p className="text-xs text-slate-400">{userProfile.level} • {userProfile.semester}</p>
         </div>
 
+        <nav className="flex-1 px-4 space-y-1 overflow-y-auto">
+          {navItems.map((item, idx) => {
+            const showCategory = idx === 0 || navItems[idx - 1].category !== item.category;
+            return (
+              <React.Fragment key={item.id}>
+                {showCategory && (
+                  <div className="pt-4 pb-1.5 px-3 text-[10px] font-extrabold tracking-widest text-[#EAB308] uppercase opacity-90">
+                    {item.category}
+                  </div>
+                )}
+                <button 
+                  onClick={() => { onSelectTab(item.id); setIsSidebarOpen(false); }} 
+                  className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl font-medium transition ${currentTab === item.id ? 'bg-[#EAB308] text-[#0B1120] shadow-lg font-bold' : theme === 'dark' ? 'text-slate-300 hover:bg-white/5' : 'text-slate-600 hover:bg-slate-100'}`}
+                >
+                  {item.icon}<span>{item.label}</span>
+                </button>
+              </React.Fragment>
+            );
+          })}
+        </nav>
+        <header className={`h-16 sticky top-0 z-30 flex items-center justify-between px-6 border-b ${theme === 'dark' ? 'bg-[#0B1120]/90 border-white/10 backdrop-blur-md' : 'bg-white/90 border-slate-200 backdrop-blur-md'}`}>
+          <div className="flex items-center space-x-4">
+            <button onClick={() => setIsSidebarOpen(true)} className="md:hidden p-2 rounded-lg bg-white/5 hover:bg-white/10"><Menu size={22} /></button>
+            <div className="flex items-center gap-2">
+              <div className="p-1.5 bg-[#EAB308] text-[#0B1120] rounded-lg font-bold"><GraduationCap size={18} /></div>
+              <div>
+                <h2 className="text-sm md:text-base font-extrabold tracking-tight">StudyBase</h2>
+                <p className="text-[10px] text-[#EAB308] font-bold tracking-widest uppercase">STUDY STUDIO</p>
+              </div>
+            </div>
+          </div>
+          <button 
+            onClick={() => onSelectTab('profile')}
+            className="flex items-center gap-2 bg-[#131C31] hover:bg-[#1f2c4d] border border-white/10 px-3 py-1.5 rounded-full shadow-md transition"
+          >
+            <div className="w-7 h-7 rounded-full bg-[#EAB308] text-[#0B1120] font-black text-xs flex items-center justify-center shadow">
+              {(userProfile.name ? userProfile.name.split(' ')[0] : 'S').slice(0, 2).toUpperCase()}
+            </div>
+            <span className="text-xs font-bold text-slate-200 hidden sm:inline">Hi, {userProfile.name ? userProfile.name.split(' ')[0] : 'Scholar'}</span>
+          </button>
+        </header>
         <nav className="flex-1 px-4 space-y-1 overflow-y-auto">
           {navItems.map(item => (
             <button key={item.id} onClick={() => { onSelectTab(item.id); setIsSidebarOpen(false); }} className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl font-medium transition ${currentTab === item.id ? 'bg-[#EAB308] text-[#0B1120] shadow-lg font-bold' : theme === 'dark' ? 'text-slate-300 hover:bg-white/5' : 'text-slate-600 hover:bg-slate-100'}`}>
