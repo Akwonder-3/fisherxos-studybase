@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, Plus, Trash2, Edit3, Clock, BookOpen } from 'lucide-react';
-import { DeadlinesSection } from '../components/DeadlinesSection';
+import { Calendar, Plus, Trash2, Edit3, Clock, BookOpen, CheckCircle2, AlertCircle, X } from 'lucide-react';
+import { format, differenceInDays, isToday, isPast } from 'date-fns';
+import { useStudyBase } from '../context/StudyBaseContext';
 
 interface ClassBlock {
   id: string;
@@ -9,16 +10,32 @@ interface ClassBlock {
   courseCode: string;
   courseTitle: string;
   venue: string;
-  lecturer: string;
+  lecturer?: string;
+  color?: string;
 }
 
 const DEFAULT_CLASSES: ClassBlock[] = [
-  { id: '1', day: 'Monday', timeSlot: '08:00 AM - 10:00 AM', courseCode: 'NUR 301', courseTitle: 'Pathophysiology & Adult Health', venue: 'Nursing Lecture Hall A', lecturer: 'Prof. Akosua Mensah' },
-  { id: '2', day: 'Monday', timeSlot: '10:30 AM - 12:30 PM', courseCode: 'NUR 303', courseTitle: 'Pharmacology in Nursing Care', venue: 'Lab 2', lecturer: 'Dr. Kwame Appiah' },
-  { id: '3', day: 'Tuesday', timeSlot: '09:00 AM - 11:00 AM', courseCode: 'NUR 305', courseTitle: 'Obstetric & Midwifery Practice', venue: 'Skills Lab 1', lecturer: 'Mrs. Yaa Asantewaa' },
-  { id: '4', day: 'Wednesday', timeSlot: '01:00 PM - 03:00 PM', courseCode: 'NUR 307', courseTitle: 'Biostatistics & Research Methods', venue: 'IT Center Room 4', lecturer: 'Dr. Kofi Annan' },
-  { id: '5', day: 'Thursday', timeSlot: '08:00 AM - 11:00 AM', courseCode: 'NUR 309', courseTitle: 'Clinical Practicum & Ward Rotation', venue: 'Korle-Bu Teaching Hospital', lecturer: 'Matron Esi Odoom' },
-  { id: '6', day: 'Friday', timeSlot: '10:00 AM - 12:00 PM', courseCode: 'NUR 311', courseTitle: 'Public Health & Epidemiology', venue: 'Auditorium B', lecturer: 'Prof. Mensah-Bonsu' },
+  { id: '1', day: 'Monday', timeSlot: '08:00', courseCode: 'NUR 301', courseTitle: 'Pathophysiology & Adult Health', venue: 'Nursing Hall A', color: 'gold' },
+  { id: '2', day: 'Monday', timeSlot: '10:00', courseCode: 'NUR 303', courseTitle: 'Pharmacology in Nursing Care', venue: 'Lab 2', color: 'emerald' },
+  { id: '3', day: 'Tuesday', timeSlot: '09:00', courseCode: 'NUR 305', courseTitle: 'Obstetric & Midwifery Practice', venue: 'Skills Lab 1', color: 'sky' },
+  { id: '4', day: 'Wednesday', timeSlot: '13:00', courseCode: 'NUR 307', courseTitle: 'Biostatistics & Research', venue: 'IT Room 4', color: 'purple' },
+  { id: '5', day: 'Thursday', timeSlot: '08:00', courseCode: 'NUR 309', courseTitle: 'Clinical Practicum & Ward', venue: 'Korle-Bu Hospital', color: 'rose' },
+  { id: '6', day: 'Friday', timeSlot: '10:00', courseCode: 'NUR 311', courseTitle: 'Public Health & Epidemiology', venue: 'Auditorium B', color: 'amber' },
+];
+
+const DEFAULT_TIME_SLOTS = [
+  '08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00'
+];
+
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+
+const COLOR_OPTIONS = [
+  { id: 'gold', name: 'Gold', bg: 'bg-amber-500/20', border: 'border-amber-500/40', text: 'text-amber-300', dot: 'bg-amber-400' },
+  { id: 'emerald', name: 'Emerald', bg: 'bg-emerald-500/20', border: 'border-emerald-500/40', text: 'text-emerald-300', dot: 'bg-emerald-400' },
+  { id: 'sky', name: 'Sky Blue', bg: 'bg-sky-500/20', border: 'border-sky-500/40', text: 'text-sky-300', dot: 'bg-sky-400' },
+  { id: 'rose', name: 'Rose', bg: 'bg-rose-500/20', border: 'border-rose-500/40', text: 'text-rose-300', dot: 'bg-rose-400' },
+  { id: 'purple', name: 'Purple', bg: 'bg-purple-500/20', border: 'border-purple-500/40', text: 'text-purple-300', dot: 'bg-purple-400' },
+  { id: 'amber', name: 'Amber', bg: 'bg-orange-500/20', border: 'border-orange-500/40', text: 'text-orange-300', dot: 'bg-orange-400' },
 ];
 
 export const TimetablePage: React.FC = () => {
@@ -131,24 +148,50 @@ export const TimetablePage: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Time Slot</label>
-                  <input type="text" value={newTimeSlot} onChange={e => setNewTimeSlot(e.target.value)} className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2 text-xs text-slate-100" />
+                  <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Time Slot</label>
+                  <select
+                    value={formTimeSlot}
+                    onChange={e => setFormTimeSlot(e.target.value)}
+                    className="w-full bg-[#0B1120] border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-100 focus:border-[#EAB308] focus:outline-none font-mono"
+                  >
+                    {timeSlots.map(s => <option key={s} value={s}>{s}</option>)}
+                  </select>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Course Code</label>
-                  <input type="text" value={newCourseCode} onChange={e => setNewCourseCode(e.target.value)} className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2 text-xs text-slate-100" />
+                  <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Course Code</label>
+                  <input
+                    type="text"
+                    value={formCourseCode}
+                    onChange={e => setFormCourseCode(e.target.value)}
+                    placeholder="e.g. NUR 301"
+                    required
+                    className="w-full bg-[#0B1120] border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-100 focus:border-[#EAB308] focus:outline-none font-mono"
+                  />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Course Title</label>
-                  <input type="text" value={newCourseTitle} onChange={e => setNewCourseTitle(e.target.value)} className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2 text-xs text-slate-100" />
+                  <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Course Title</label>
+                  <input
+                    type="text"
+                    value={formCourseTitle}
+                    onChange={e => setFormCourseTitle(e.target.value)}
+                    placeholder="e.g. Pathophysiology"
+                    required
+                    className="w-full bg-[#0B1120] border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-100 focus:border-[#EAB308] focus:outline-none"
+                  />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1">Venue</label>
-                  <input type="text" value={newVenue} onChange={e => setNewVenue(e.target.value)} className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2 text-xs text-slate-100" />
+                  <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Venue</label>
+                  <input
+                    type="text"
+                    value={formVenue}
+                    onChange={e => setFormVenue(e.target.value)}
+                    placeholder="e.g. Lecture Hall 3"
+                    className="w-full bg-[#0B1120] border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-100 focus:border-[#EAB308] focus:outline-none"
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-300 mb-1">Lecturer</label>
