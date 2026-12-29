@@ -1,12 +1,13 @@
-import React, { useState, useEffect } from 'react';
-import { Calendar, Plus, Trash2, Edit3, BookOpen, X, Grid } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Calendar, Plus, Trash2, Edit3, BookOpen, X, Grid, MapPin, User, ChevronDown } from 'lucide-react';
 import { useStudyBase } from '../context/StudyBaseContext';
 import { DeadlinesSection } from '../components/DeadlinesSection';
 
 interface ClassBlock {
   id: string;
   day: string;
-  timeSlot: string;
+  startTime: string;
+  endTime: string;
   courseCode: string;
   courseTitle: string;
   venue: string;
@@ -18,25 +19,62 @@ const DEFAULT_TIME_SLOTS = [
   '08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '01:00 PM', '02:00 PM', '03:00 PM', '04:00 PM'
 ];
 
-const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-
-const DEFAULT_CLASSES: ClassBlock[] = [
-  { id: '1', day: 'Monday', timeSlot: '08:00 AM', courseCode: 'NUR 301', courseTitle: 'Pathophysiology & Adult Health', venue: 'Nursing Hall A', lecturer: 'Dr. Serwaa Akoto', color: 'gold' },
-  { id: '2', day: 'Monday', timeSlot: '10:00 AM', courseCode: 'NUR 303', courseTitle: 'Pharmacology in Nursing Care', venue: 'Lab 2', lecturer: 'Prof. Mensah', color: 'emerald' },
-  { id: '3', day: 'Tuesday', timeSlot: '09:00 AM', courseCode: 'NUR 305', courseTitle: 'Obstetric & Midwifery Practice', venue: 'Skills Lab 1', lecturer: 'Dr. Akosua Puni', color: 'sky' },
-  { id: '4', day: 'Wednesday', timeSlot: '01:00 PM', courseCode: 'NUR 307', courseTitle: 'Biostatistics & Research', venue: 'IT Room 4', lecturer: 'Dr. Kwegyir', color: 'purple' },
-  { id: '5', day: 'Thursday', timeSlot: '08:00 AM', courseCode: 'NUR 309', courseTitle: 'Clinical Practicum & Ward', venue: 'Korle-Bu Hospital', lecturer: 'Matron Tetteh', color: 'rose' },
-  { id: '6', day: 'Friday', timeSlot: '10:00 AM', courseCode: 'NUR 311', courseTitle: 'Public Health & Epidemiology', venue: 'Auditorium B', lecturer: 'Dr. Odoom', color: 'amber' },
+const ALL_TIME_OPTIONS = [
+  '06:00 AM', '06:30 AM', '07:00 AM', '07:30 AM', '08:00 AM', '08:30 AM',
+  '09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM',
+  '12:00 PM', '12:30 PM', '01:00 PM', '01:30 PM', '02:00 PM', '02:30 PM',
+  '03:00 PM', '03:30 PM', '04:00 PM', '04:30 PM', '05:00 PM', '05:30 PM',
+  '06:00 PM', '06:30 PM', '07:00 PM', '07:30 PM', '08:00 PM', '08:30 PM',
+  '09:00 PM', '09:30 PM', '10:00 PM'
 ];
 
-const COLOR_MAP: Record<string, { bg: string; border: string; text: string; dot: string }> = {
-  gold: { bg: 'bg-amber-500/15', border: 'border-amber-500/40', text: 'text-amber-300', dot: 'bg-amber-400' },
-  emerald: { bg: 'bg-emerald-500/15', border: 'border-emerald-500/40', text: 'text-emerald-300', dot: 'bg-emerald-400' },
-  sky: { bg: 'bg-sky-500/15', border: 'border-sky-500/40', text: 'text-sky-300', dot: 'bg-sky-400' },
-  rose: { bg: 'bg-rose-500/15', border: 'border-rose-500/40', text: 'text-rose-300', dot: 'bg-rose-400' },
-  purple: { bg: 'bg-purple-500/15', border: 'border-purple-500/40', text: 'text-purple-300', dot: 'bg-purple-400' },
-  amber: { bg: 'bg-orange-500/15', border: 'border-orange-500/40', text: 'text-orange-300', dot: 'bg-orange-400' },
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+
+const HIGH_CONTRAST_PALETTE = [
+  { bg: 'bg-amber-500/15', border: 'border-amber-500/40', text: 'text-amber-300', dot: 'bg-amber-400' },
+  { bg: 'bg-emerald-500/15', border: 'border-emerald-500/40', text: 'text-emerald-300', dot: 'bg-emerald-400' },
+  { bg: 'bg-sky-500/15', border: 'border-sky-500/40', text: 'text-sky-300', dot: 'bg-sky-400' },
+  { bg: 'bg-rose-500/15', border: 'border-rose-500/40', text: 'text-rose-300', dot: 'bg-rose-400' },
+  { bg: 'bg-purple-500/15', border: 'border-purple-500/40', text: 'text-purple-300', dot: 'bg-purple-400' },
+  { bg: 'bg-orange-500/15', border: 'border-orange-500/40', text: 'text-orange-300', dot: 'bg-orange-400' },
+  { bg: 'bg-indigo-500/15', border: 'border-indigo-500/40', text: 'text-indigo-300', dot: 'bg-indigo-400' },
+  { bg: 'bg-teal-500/15', border: 'border-teal-500/40', text: 'text-teal-300', dot: 'bg-teal-400' },
+  { bg: 'bg-cyan-500/15', border: 'border-cyan-500/40', text: 'text-cyan-300', dot: 'bg-cyan-400' },
+  { bg: 'bg-fuchsia-500/15', border: 'border-fuchsia-500/40', text: 'text-fuchsia-300', dot: 'bg-fuchsia-400' },
+  { bg: 'bg-lime-500/15', border: 'border-lime-500/40', text: 'text-lime-300', dot: 'bg-lime-400' },
+  { bg: 'bg-yellow-500/15', border: 'border-yellow-500/40', text: 'text-yellow-300', dot: 'bg-yellow-400' },
+];
+
+const getColorForCourse = (code: string) => {
+  let hash = 0;
+  for (let i = 0; i < code.length; i++) {
+    hash = code.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  const index = Math.abs(hash) % HIGH_CONTRAST_PALETTE.length;
+  return HIGH_CONTRAST_PALETTE[index];
 };
+
+const DEFAULT_CLASSES: ClassBlock[] = [
+  { id: '1', day: 'Monday', startTime: '08:00 AM', endTime: '09:00 AM', courseCode: 'NUR 301', courseTitle: 'Pathophysiology & Adult Health', venue: 'Nursing Hall A', lecturer: 'Dr. Serwaa Akoto' },
+  { id: '2', day: 'Monday', startTime: '10:00 AM', endTime: '11:00 AM', courseCode: 'NUR 303', courseTitle: 'Pharmacology in Nursing Care', venue: 'Lab 2', lecturer: 'Prof. Mensah' },
+  { id: '3', day: 'Tuesday', startTime: '09:00 AM', endTime: '10:00 AM', courseCode: 'NUR 305', courseTitle: 'Obstetric & Midwifery Practice', venue: 'Skills Lab 1', lecturer: 'Dr. Akosua Puni' },
+  { id: '4', day: 'Wednesday', startTime: '01:00 PM', endTime: '02:00 PM', courseCode: 'NUR 307', courseTitle: 'Biostatistics & Research', venue: 'IT Room 4', lecturer: 'Dr. Kwegyir' },
+  { id: '5', day: 'Thursday', startTime: '08:00 AM', endTime: '09:00 AM', courseCode: 'NUR 309', courseTitle: 'Clinical Practicum & Ward', venue: 'Korle-Bu Hospital', lecturer: 'Matron Tetteh' },
+  { id: '6', day: 'Friday', startTime: '10:00 AM', endTime: '11:00 AM', courseCode: 'NUR 311', courseTitle: 'Public Health & Epidemiology', venue: 'Auditorium B', lecturer: 'Dr. Odoom' },
+];
+
+const timeToMinutes = (t: string) => {
+  const parts = t.trim().split(' ');
+  if (parts.length < 2) return 0;
+  const [hm, period] = parts;
+  const hmParts = hm.split(':');
+  let h = parseInt(hmParts[0] || '0', 10);
+  const m = parseInt(hmParts[1] || '0', 10);
+  if (period === 'PM' && h < 12) h += 12;
+  if (period === 'AM' && h === 12) h = 0;
+  return h * 60 + m;
+};
+
 
 export const TimetablePage: React.FC = () => {
   useStudyBase();
