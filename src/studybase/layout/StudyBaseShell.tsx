@@ -68,6 +68,7 @@ export const StudyBaseShell: React.FC<{ children: React.ReactNode; currentTab: V
             );
           })}
         </nav>
+
         <header className={`h-16 sticky top-0 z-30 flex items-center justify-between px-6 border-b ${theme === 'dark' ? 'bg-[#0B1120]/90 border-white/10 backdrop-blur-md' : 'bg-white/90 border-slate-200 backdrop-blur-md'}`}>
           <div className="flex items-center space-x-4">
             <button onClick={() => setIsSidebarOpen(true)} className="md:hidden p-2 rounded-lg bg-white/5 hover:bg-white/10"><Menu size={22} /></button>
