@@ -398,51 +398,62 @@ export const TimetablePage: React.FC = () => {
           )}
         </div>
 
-        <div className="overflow-x-auto">
-          <div className="min-w-fit flex flex-col w-full">
-            <div className="flex border-b border-white/10 shrink-0">
-              <div className="sticky left-0 z-20 shrink-0 w-24 p-3 text-[11px] font-extrabold text-[#EAB308] uppercase tracking-wider border-r border-white/10 bg-[#131C31]">
+        <div className="w-full overflow-x-auto touch-pan-x">
+          <div className="min-w-max flex flex-col">
+            <div className="flex flex-row border-b border-slate-800 shrink-0">
+              <div className="sticky left-0 z-30 w-20 shrink-0 bg-[#131C31] border-r border-slate-800 px-2 py-3 text-xs font-bold text-amber-400">
                 TIME
               </div>
               {DAYS.map(day => (
-                <div key={day} className="shrink-0 w-64 p-3 text-[11px] font-extrabold text-slate-300 uppercase tracking-wider text-center">
+                <div key={day} className="w-40 shrink-0 border-r border-slate-800 px-3 py-3 text-xs font-bold text-slate-300 text-center">
                   {day}
                 </div>
               ))}
-              {isEditMode && (
-                <div className="shrink-0 w-24 p-3 text-center border-l border-white/10 bg-[#131C31]">
-                  <div className="relative inline-block">
-                    <button
-                      type="button"
-                      onClick={e => { e.stopPropagation(); setRowMenuOpen(!rowMenuOpen); }}
-                      className="flex items-center justify-center gap-1 text-[10px] font-mono font-bold text-slate-100 hover:text-[#EAB308] transition"
-                    >
-                      <span>^</span> ROW <span>v</span>
-                    </button>
-                    {rowMenuOpen && (
-                      <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 w-32 bg-[#131C31] border border-white/10 rounded-xl shadow-2xl p-2">
-                        <button
-                          onClick={handleAddRow}
-                          className="w-full text-left text-xs text-emerald-400 font-bold py-1.5 px-2 hover:bg-emerald-500/10 rounded-lg transition"
-                        >
-                          ▲ Add Row
-                        </button>
-                        <button
-                          onClick={handleRemoveRow}
-                          className="w-full text-left text-xs text-rose-400 font-bold py-1.5 px-2 hover:bg-rose-500/10 rounded-lg transition"
-                        >
-                          ▼ Remove Row
-                        </button>
-                      </div>
-                    )}
-                  </div>
+              <div className="w-20 shrink-0 px-2 py-2 flex items-center justify-center">
+                <div className="relative inline-block">
+                  <button
+                    type="button"
+                    onClick={e => { e.stopPropagation(); setRowMenuOpen(!rowMenuOpen); }}
+                    className="flex items-center justify-center gap-1 text-[10px] font-mono font-bold text-slate-100 hover:text-[#EAB308] transition"
+                  >
+                    <span>^</span> ROW <span>v</span>
+                  </button>
+                  {rowMenuOpen && (
+                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 w-32 bg-[#131C31] border border-white/10 rounded-xl shadow-2xl p-2">
+                      <button
+                        onClick={handleAddRow}
+                        className="w-full text-left text-xs text-emerald-400 font-bold py-1.5 px-2 hover:bg-emerald-500/10 rounded-lg transition"
+                      >
+                        ▲ Add Row
+                      </button>
+                      <button
+                        onClick={handleRemoveRow}
+                        className="w-full text-left text-xs text-rose-400 font-bold py-1.5 px-2 hover:bg-rose-500/10 rounded-lg transition"
+                      >
+                        ▼ Remove Row
+                      </button>
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
             </div>
 
-            <div className="flex" style={{ height: `${visibleBands * PX_PER_HOUR}px` }}>
+            <div className="flex flex-row relative" style={{ height: `${visibleBands * PX_PER_HOUR}px` }}>
+              <div className="sticky left-0 z-20 w-20 shrink-0 bg-[#131C31] border-r border-slate-800">
+                {Array.from({ length: visibleBands }, (_, i) => {
+                  const mins = gridStartMinutes + i * 60;
+                  return (
+                    <div key={i} className="h-16 border-b border-slate-800/60 flex items-end pr-2 pt-1">
+                      <span className="text-[11px] font-medium text-slate-400">{minutesToTime(mins)}</span>
+                    </div>
+                  );
+                })}
+              </div>
               {DAYS.map(day => (
-                <div key={day} className="relative w-64 border-r border-white/5 shrink-0" onClick={e => handleCellClick(day, e)}>
+                <div key={day} className="relative w-40 shrink-0 border-r border-slate-800" onClick={e => handleCellClick(day, e)}>
+                  {Array.from({ length: visibleBands }).map((_, i) => (
+                    <div key={i} className="h-16 border-b border-slate-800/60" />
+                  ))}
                   {classes
                     .filter(c => c.day === day)
                     .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime))
@@ -451,7 +462,7 @@ export const TimetablePage: React.FC = () => {
                       return (
                         <div
                           key={block.id}
-                          className="absolute left-[4px] right-[4px]"
+                          className="absolute left-1.5 right-1.5 overflow-hidden"
                           onClick={e => handleBubbleClick(e, block)}
                           style={{
                             top: `${topFor(block.startTime)}px`,

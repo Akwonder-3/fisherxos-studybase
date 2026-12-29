@@ -30,7 +30,7 @@ export const StudyBaseShell: React.FC<{ children: React.ReactNode; currentTab: V
   };
 
   return (
-    <div className={`min-h-screen flex ${theme === 'dark' ? 'bg-[#0B1120] text-slate-100' : 'bg-slate-100 text-slate-900'}`}>
+    <div className={`min-h-screen flex max-w-[100vw] overflow-x-hidden box-border ${theme === 'dark' ? 'bg-[#0B1120] text-slate-100' : 'bg-slate-100 text-slate-900'}`}>
       {isSidebarOpen && <div onClick={() => setIsSidebarOpen(false)} className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden" />}
       
       <aside className={`fixed inset-y-0 left-0 z-50 w-72 ${theme === 'dark' ? 'bg-[#131C31] border-r border-white/10' : 'bg-white border-r border-slate-200'} transform ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 transition-transform duration-200 ease-in-out flex flex-col`}>
@@ -129,7 +129,7 @@ export const StudyBaseShell: React.FC<{ children: React.ReactNode; currentTab: V
           </div>
           <div className="w-9 h-9 rounded-full bg-[#EAB308] text-[#0B1120] font-bold flex items-center justify-center shadow-md">{userProfile.name.slice(0, 2).toUpperCase()}</div>
         </header>
-        <main className="flex-1 p-6 md:p-8">{children}</main>
+        <main className="flex-1 min-w-0 w-full max-w-full overflow-x-hidden px-3 sm:px-6 py-4">{children}</main>
         <StudyBuddyWidget />
       </div>
     </div>
