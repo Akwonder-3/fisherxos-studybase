@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Clock, CheckCircle2, AlertCircle, Plus, Trash2, X } from 'lucide-react';
+import { Clock, CheckCircle2, Plus, Trash2, X } from 'lucide-react';
 import { format, differenceInDays, isToday, isPast } from 'date-fns';
 
 interface Deadline {
@@ -77,7 +77,6 @@ export const DeadlinesSection: React.FC = () => {
     return 'bg-emerald-400 shadow-emerald-400/50 shadow-sm';
   };
 
-
   return (
     <div className="bg-[#131C31] border border-slate-800/80 rounded-2xl p-4 shadow-xl space-y-4">
       <div className="flex items-center justify-between pb-3 border-b border-slate-800">
@@ -142,7 +141,6 @@ export const DeadlinesSection: React.FC = () => {
           ))
         )}
       </div>
-
 
       {isModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
@@ -231,4 +229,3 @@ export const DeadlinesSection: React.FC = () => {
     </div>
   );
 };
-

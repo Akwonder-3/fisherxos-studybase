@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, Plus, Trash2, Edit3, Clock, BookOpen, X, Grid } from 'lucide-react';
+import { Calendar, Plus, Trash2, Edit3, BookOpen, X, Grid } from 'lucide-react';
 import { useStudyBase } from '../context/StudyBaseContext';
 import { DeadlinesSection } from '../components/DeadlinesSection';
 
@@ -121,12 +121,14 @@ export const TimetablePage: React.FC = () => {
         </div>
         <div className="flex items-center gap-3">
           <button
+            type="button"
             onClick={() => setIsEditMode(!isEditMode)}
             className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition shadow-md ${isEditMode ? 'bg-emerald-500 text-white' : 'bg-white/10 text-slate-200 border border-white/10 hover:bg-white/15'}`}
           >
             <Edit3 size={16} /> {isEditMode ? 'Done Editing' : 'EDIT'}
           </button>
           <button
+            type="button"
             onClick={() => setIsAddModalOpen(true)}
             className="px-5 py-2.5 bg-[#EAB308] text-[#0B1120] font-bold rounded-xl hover:bg-yellow-400 transition shadow-lg flex items-center gap-2 text-xs"
           >
@@ -143,10 +145,10 @@ export const TimetablePage: React.FC = () => {
           </div>
           {isEditMode && (
             <div className="flex items-center gap-2">
-              <button onClick={handleAddRow} className="px-3 py-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-xl font-bold text-xs hover:bg-emerald-500/35 transition">
+              <button type="button" onClick={handleAddRow} className="px-3 py-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-xl font-bold text-xs hover:bg-emerald-500/35 transition">
                 + Add Row
               </button>
-              <button onClick={handleRemoveRow} className="px-3 py-1.5 bg-rose-500/20 text-rose-300 border border-rose-500/30 rounded-xl font-bold text-xs hover:bg-rose-500/35 transition">
+              <button type="button" onClick={handleRemoveRow} className="px-3 py-1.5 bg-rose-500/20 text-rose-300 border border-rose-500/30 rounded-xl font-bold text-xs hover:bg-rose-500/35 transition">
                 - Remove Row
               </button>
             </div>
@@ -184,6 +186,7 @@ export const TimetablePage: React.FC = () => {
                                 </span>
                                 {isEditMode && (
                                   <button
+                                    type="button"
                                     onClick={() => handleDeleteBlock(block.id)}
                                     className="p-1 bg-rose-500/20 text-rose-300 rounded-lg hover:bg-rose-500/40 transition"
                                     title="Remove block"
@@ -219,7 +222,7 @@ export const TimetablePage: React.FC = () => {
               <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
                 <BookOpen className="text-[#EAB308]" size={20} /> Add Class Block
               </h3>
-              <button onClick={() => setIsAddModalOpen(false)} className="p-1.5 bg-white/5 text-slate-400 hover:text-white rounded-xl">
+              <button type="button" onClick={() => setIsAddModalOpen(false)} className="p-1.5 bg-white/5 text-slate-400 hover:text-white rounded-xl">
                 <X size={18} />
               </button>
             </div>

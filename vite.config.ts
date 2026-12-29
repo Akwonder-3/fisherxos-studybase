@@ -13,6 +13,10 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      workbox: {
+        skipWaiting: true,
+        clientsClaim: true,
+      },
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-control-icon.svg'],
       manifest: {
         name: 'StudyBase + Nurser',
@@ -35,4 +39,3 @@ export default defineConfig({
     })
   ],
 });
-

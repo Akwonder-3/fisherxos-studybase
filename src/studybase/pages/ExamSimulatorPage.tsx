@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Award, Trophy, Play, Sparkles, CheckCircle2, XCircle, RotateCcw, Target, BookOpen, Layers, ShieldCheck, Flame, Loader2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Award, Trophy, Sparkles, CheckCircle2, RotateCcw, Target, BookOpen, Layers, ShieldCheck, Flame, Loader2 } from 'lucide-react';
 import { useStudyBase } from '../context/StudyBaseContext';
 import { askStudyBuddyAI } from '../config/geminiClient';
 
@@ -61,8 +61,6 @@ Difficulty: ${difficulty}.
 Format: ${formatType}.
 Mode: ${mode.toUpperCase()}.
 Return JSON format as an array of objects with keys: id, question, options (array of 4 options), correctIndex (0-3 number), rationale.`;
-
-    const systemInstruction = "You are an expert exam question generator for Ghanaian tertiary universities and licensing councils (NMC, MDC, ICAG, GhIE, etc.). Return strictly valid JSON array or structured questions with rationales.";
 
     try {
       const response = await askStudyBuddyAI(prompt, {
@@ -180,7 +178,6 @@ Return JSON format as an array of objects with keys: id, question, options (arra
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Setup Panel / Questions List */}
           <div className="lg:col-span-2 space-y-6">
             {!isStarted ? (
               <div className="bg-[#131C31] border border-white/10 rounded-3xl p-6 md:p-8 shadow-2xl space-y-6">
@@ -190,23 +187,25 @@ Return JSON format as an array of objects with keys: id, question, options (arra
                 </div>
 
                 <div className="space-y-4">
-                  {/* Mode selector */}
                   <div>
                     <label className="block text-[11px] font-extrabold text-slate-300 uppercase tracking-wider mb-2">1. Exam Mode</label>
                     <div className="grid grid-cols-3 gap-2">
                       <button
+                        type="button"
                         onClick={() => setMode('curriculum')}
                         className={`p-3 rounded-2xl border text-xs font-bold transition flex flex-col items-center gap-1 ${mode === 'curriculum' ? 'bg-[#EAB308] text-[#0B1120] border-[#EAB308] shadow-lg' : 'bg-[#0B1120] border-white/10 text-slate-300'}`}
                       >
                         <BookOpen size={18} /> Curriculum
                       </button>
                       <button
+                        type="button"
                         onClick={() => setMode('pasco')}
                         className={`p-3 rounded-2xl border text-xs font-bold transition flex flex-col items-center gap-1 ${mode === 'pasco' ? 'bg-[#EAB308] text-[#0B1120] border-[#EAB308] shadow-lg' : 'bg-[#0B1120] border-white/10 text-slate-300'}`}
                       >
                         <Layers size={18} /> Pasco
                       </button>
                       <button
+                        type="button"
                         onClick={() => setMode('council')}
                         className={`p-3 rounded-2xl border text-xs font-bold transition flex flex-col items-center gap-1 ${mode === 'council' ? 'bg-[#EAB308] text-[#0B1120] border-[#EAB308] shadow-lg' : 'bg-[#0B1120] border-white/10 text-slate-300'}`}
                       >
@@ -215,7 +214,6 @@ Return JSON format as an array of objects with keys: id, question, options (arra
                     </div>
                   </div>
 
-                  {/* Course Selector & Custom Topic */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-[11px] font-extrabold text-slate-300 uppercase tracking-wider mb-1.5">Course Selector</label>
@@ -244,7 +242,6 @@ Return JSON format as an array of objects with keys: id, question, options (arra
                     </div>
                   </div>
 
-                  {/* Difficulty & Format */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-[11px] font-extrabold text-slate-300 uppercase tracking-wider mb-1.5">Difficulty</label>
@@ -278,7 +275,6 @@ Return JSON format as an array of objects with keys: id, question, options (arra
                     </div>
                   </div>
 
-                  {/* Practice vs Ranked Arena */}
                   <div>
                     <label className="block text-[11px] font-extrabold text-slate-300 uppercase tracking-wider mb-1.5">Arena Mode</label>
                     <div className="grid grid-cols-2 gap-3">
@@ -300,6 +296,7 @@ Return JSON format as an array of objects with keys: id, question, options (arra
                   </div>
 
                   <button
+                    type="button"
                     onClick={handleGenerateQuestions}
                     disabled={isGenerating}
                     className="w-full py-4 bg-[#EAB308] text-[#0B1120] font-black rounded-2xl text-sm hover:bg-yellow-400 transition shadow-xl flex items-center justify-center gap-2 mt-4"
@@ -318,7 +315,7 @@ Return JSON format as an array of objects with keys: id, question, options (arra
                     </span>
                     <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">{selectedCourse}</span>
                   </div>
-                  <button onClick={() => setIsStarted(false)} className="text-xs text-slate-400 hover:text-white underline">
+                  <button type="button" onClick={() => setIsStarted(false)} className="text-xs text-slate-400 hover:text-white underline">
                     Change Setup
                   </button>
                 </div>
@@ -332,6 +329,7 @@ Return JSON format as an array of objects with keys: id, question, options (arra
                       return (
                         <button
                           key={optIdx}
+                          type="button"
                           onClick={() => setSelectedAnswers({ ...selectedAnswers, [currentIndex]: optIdx })}
                           className={`w-full text-left p-4 rounded-2xl border text-sm font-medium transition flex items-center justify-between ${isSelected ? 'bg-[#EAB308]/20 border-[#EAB308] text-slate-100 font-bold shadow-md' : 'bg-[#0B1120] border-white/10 text-slate-300 hover:bg-white/5'}`}
                         >
@@ -348,7 +346,6 @@ Return JSON format as an array of objects with keys: id, question, options (arra
                   </div>
                 </div>
 
-                {/* Instant Rationales in Practice Mode */}
                 {arenaType === 'practice' && selectedAnswers[currentIndex] !== undefined && (
                   <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl space-y-1.5 animate-fadeIn">
                     <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs">
@@ -360,6 +357,7 @@ Return JSON format as an array of objects with keys: id, question, options (arra
 
                 <div className="flex items-center justify-between pt-4 border-t border-white/10">
                   <button
+                    type="button"
                     onClick={() => setCurrentIndex(p => Math.max(0, p - 1))}
                     disabled={currentIndex === 0}
                     className="px-5 py-2.5 bg-white/5 disabled:opacity-30 rounded-xl text-xs font-bold text-slate-300 hover:bg-white/10 transition"
@@ -369,6 +367,7 @@ Return JSON format as an array of objects with keys: id, question, options (arra
 
                   {currentIndex < questions.length - 1 ? (
                     <button
+                      type="button"
                       onClick={() => setCurrentIndex(p => Math.min(questions.length - 1, p + 1))}
                       className="px-6 py-2.5 bg-[#EAB308] text-[#0B1120] font-bold rounded-xl text-xs hover:bg-yellow-400 transition shadow"
                     >
@@ -376,6 +375,7 @@ Return JSON format as an array of objects with keys: id, question, options (arra
                     </button>
                   ) : (
                     <button
+                      type="button"
                       onClick={handleSubmitExam}
                       className="px-6 py-2.5 bg-emerald-500 text-white font-bold rounded-xl text-xs hover:bg-emerald-600 transition shadow-lg"
                     >
@@ -401,12 +401,14 @@ Return JSON format as an array of objects with keys: id, question, options (arra
 
                 <div className="flex justify-center gap-3 pt-4">
                   <button
+                    type="button"
                     onClick={() => { setIsStarted(false); setIsSubmitted(false); setSelectedAnswers({}); }}
                     className="px-6 py-3 bg-[#EAB308] text-[#0B1120] font-bold rounded-xl text-xs hover:bg-yellow-400 transition shadow flex items-center gap-2"
                   >
                     <RotateCcw size={16} /> Retake / New Batch
                   </button>
                   <button
+                    type="button"
                     onClick={() => setActiveTab('leaderboard')}
                     className="px-6 py-3 bg-white/10 text-slate-200 font-bold rounded-xl text-xs hover:bg-white/15 transition border border-white/10 flex items-center gap-2"
                   >
@@ -417,7 +419,6 @@ Return JSON format as an array of objects with keys: id, question, options (arra
             )}
           </div>
 
-          {/* Sidebar / Quick Tips */}
           <div className="space-y-6">
             <div className="bg-[#131C31] border border-white/10 rounded-3xl p-6 shadow-2xl space-y-4">
               <h2 className="text-base font-bold text-slate-100 flex items-center gap-2">
