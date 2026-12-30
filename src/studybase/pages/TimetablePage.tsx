@@ -483,8 +483,8 @@ export const TimetablePage: React.FC = () => {
     }
   }, []);
 
-  const topFor = (startTime: string) => ((timeToMinutes(startTime) - gridStartMinutes) / 60) * PX_PER_HOUR + 1;
-  const heightFor = (startTime: string, endTime: string) => Math.max(((timeToMinutes(endTime) - timeToMinutes(startTime)) / 60) * PX_PER_HOUR - 4, 26);
+  const topFor = (startTime: string) => ((timeToMinutes(startTime) - gridStartMinutes) / 60) * PX_PER_HOUR + 3;
+  const heightFor = (startTime: string, endTime: string) => Math.max(((timeToMinutes(endTime) - timeToMinutes(startTime)) / 60) * PX_PER_HOUR - 6, 32);
 
   const handleCellClick = (day: string, e: React.MouseEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -522,25 +522,13 @@ export const TimetablePage: React.FC = () => {
             <Grid className="text-[#EAB308]" size={20} />
             <h2 className="text-lg font-extrabold text-slate-100">The Timetable Grid</h2>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setIsEditMode(!isEditMode)}
-              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition ${isEditMode ? 'bg-[#EAB308] text-[#0B1120]' : 'bg-white/5 text-slate-300 border border-white/10 hover:bg-white/10'}`}
-            >
-              <Pencil size={16} /> {isEditMode ? 'Done' : 'Edit'}
-            </button>
-            <button
-              type="button"
-              onClick={() => { setDraftBlock(null); setIsAddModalOpen(true); }}
-              className="flex flex-col items-center gap-1"
-            >
-              <div className="w-8 h-8 rounded-full bg-[#EAB308] text-[#0B1120] font-black flex items-center justify-center text-xs shadow-lg">
-                <Plus size={14} />
-              </div>
-              <span className="text-[10px] font-bold text-slate-100">Add block</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setIsEditMode(!isEditMode)}
+            className={`px-3 py-1.5 rounded-xl font-bold text-xs transition ${isEditMode ? 'bg-[#EAB308] text-[#0B1120]' : 'bg-white/5 text-slate-300 border border-white/10 hover:bg-white/10'}`}
+          >
+            <Pencil size={16} /> {isEditMode ? 'Done' : 'Edit'}
+          </button>
         </div>
 
         <div className="w-full overflow-x-auto overscroll-x-contain">
@@ -606,7 +594,7 @@ export const TimetablePage: React.FC = () => {
                             height: `${heightFor(block.startTime, block.endTime)}px`,
                           }}
                         >
-                          <div className={`rounded-xl border border-current/30 px-2 py-1.5 shadow-sm overflow-hidden ${style.bg} shadow-sm group transition`}>
+                          <div className={`rounded-xl border border-current/30 box-border px-2 py-1.5 shadow-sm overflow-hidden ${style.bg} shadow-sm group transition`}>
                             <div className="flex items-center justify-between gap-1">
                               <div className="flex items-center gap-1">
                                 <span className={`${style.dot} w-2 h-2 rounded-full`} />
@@ -644,6 +632,19 @@ export const TimetablePage: React.FC = () => {
               ))}
             </div>
           </div>
+        </div>
+
+        <div className="flex justify-end pt-2">
+          <button
+            type="button"
+            onClick={() => { setDraftBlock(null); setIsAddModalOpen(true); }}
+            className="flex flex-col items-center gap-1"
+          >
+            <div className="w-8 h-8 rounded-full bg-[#EAB308] text-[#0B1120] font-black flex items-center justify-center text-xs shadow-lg">
+              <Plus size={14} />
+            </div>
+            <span className="text-[10px] font-bold text-slate-100">Add block</span>
+          </button>
         </div>
       </div>
 
