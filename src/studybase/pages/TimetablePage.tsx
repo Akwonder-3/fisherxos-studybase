@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Calendar, Plus, BookOpen, X, Grid, MapPin, User, ChevronUp, ChevronDown, Pencil } from 'lucide-react';
+import { Calendar, Plus, BookOpen, X, Grid, MapPin, User, ChevronUp, ChevronDown, Pencil, Clock } from 'lucide-react';
 import { useStudyBase } from '../context/StudyBaseContext';
 import { DeadlinesSection } from '../components/DeadlinesSection';
 
@@ -14,16 +14,7 @@ interface ClassBlock {
   lecturer?: string;
 }
 
-const ALL_TIME_OPTIONS = [
-  '06:00 AM', '06:30 AM', '07:00 AM', '07:30 AM', '08:00 AM', '08:30 AM',
-  '09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM',
-  '12:00 PM', '12:30 PM', '01:00 PM', '01:30 PM', '02:00 PM', '02:30 PM',
-  '03:00 PM', '03:30 PM', '04:00 PM', '04:30 PM', '05:00 PM', '05:30 PM',
-  '06:00 PM', '06:30 PM', '07:00 PM', '07:30 PM', '08:00 PM', '08:30 PM',
-  '09:00 PM', '09:30 PM', '10:00 PM'
-];
-
-const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+const ALL_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 const GRID_START_TIME = '06:00 AM';
 const GRID_END_TIME = '10:00 PM';
@@ -76,19 +67,27 @@ const timeToMinutes = (t: string) => {
   return h * 60 + m;
 };
 
-const minutesToTime = (totalMinutes: number) => {
+const minutesToCompactTime = (totalMinutes: number) => {
   let h = Math.floor(totalMinutes / 60) % 24;
   const m = totalMinutes % 60;
   const period = h < 12 ? 'AM' : 'PM';
   const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
-  return `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${period}`;
+  return `${h12}:${String(m).padStart(2, '0')} ${period}`;
 };
+
+const addMinutes = (t: string, minutes: number) => minutesToCompactTime(timeToMinutes(t) + minutes);
 
 const closestTimeOption = (t: string) => {
   const target = timeToMinutes(t);
-  return ALL_TIME_OPTIONS.reduce((best, option) => {
+  return ALL_DAYS.includes(t) ? t : (
+    ['06:00 AM','06:30 AM','07:00 AM','07:30 AM','08:00 AM','08:30 AM','09:00 AM','09:30 AM',
+     '10:00 AM','10:30 AM','11:00 AM','11:30 AM','12:00 PM','12:30 PM','01:00 PM','01:30 PM',
+     '02:00 PM','02:30 PM','03:00 PM','03:30 PM','04:00 PM','04:30 PM','05:00 PM','05:30 PM',
+     '06:00 PM','06:30 PM','07:00 PM','07:30 PM','08:00 PM','08:30 PM','09:00 PM','09:30 PM',
+     '10:00 PM'] as string[]
+  ).reduce((best, option) => {
     return Math.abs(timeToMinutes(option) - target) < Math.abs(timeToMinutes(best) - target) ? option : best;
-  }, ALL_TIME_OPTIONS[0]);
+  }, '06:00 AM');
 };
 
 type TimetableForm = {
@@ -118,9 +117,131 @@ type BlockFormProps = {
   onSave: () => void;
   onClose: () => void;
   onDelete?: () => void;
+  isTimePickerOpen: boolean;
+  setIsTimePickerOpen: (open: boolean) => void;
+  editingTimeType: 'start' | 'end' | null;
+  setEditingTimeType: (type: 'start' | 'end' | null) => void;
+  onTimeChange: (type: 'start' | 'end', timeStr: string) => void;
 };
 
-const BlockForm: React.FC<BlockFormProps> = ({ title, form, setField, onSave, onClose, onDelete }) => (
+export const TimeStepperModal: React.FC<{
+  value: string;
+  onChange: (timeStr: string) => void;
+  onClose: () => void;
+}> = ({ value, onChange, onClose }) => {
+  const [hour, setHour] = useState<string>(String(parseInt(value.split(':')[0] || '8', 10)));
+  const [minute, setMinute] = useState<string>(value.split(':')[1]?.split(' ')[0] || '00');
+  const [period, setPeriod] = useState<string>(value.split(' ')[1] || 'AM');
+
+  const incrementHour = () => {
+    const h = parseInt(hour, 10);
+    setHour(String(h < 12 ? h + 1 : 1));
+  };
+  const decrementHour = () => {
+    const h = parseInt(hour, 10);
+    setHour(String(h > 1 ? h - 1 : 12));
+  };
+  const incrementMinute = () => {
+    const m = parseInt(minute, 10);
+    setMinute(String(m < 55 ? m + 5 : 0).padStart(2, '0'));
+  };
+  const decrementMinute = () => {
+    const m = parseInt(minute, 10);
+    setMinute(String(m > 0 ? m - 5 : 55).padStart(2, '0'));
+  };
+
+  const getTimeStr = () => `${hour.padStart(2, '0')}:${minute} ${period}`;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-[#131C31] border border-white/10 rounded-3xl max-w-md w-full p-6 space-y-5 shadow-2xl animate-fadeIn">
+        <div className="flex items-center justify-between pb-3 border-b border-white/10">
+          <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+            <Clock className="text-[#EAB308]" size={20} /> Set time
+          </h3>
+          <button type="button" onClick={onClose} className="p-1.5 bg-white/5 text-slate-400 hover:text-white rounded-xl">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="text-center mb-4">
+          <span className="text-2xl font-bold text-amber-400">{getTimeStr()}</span>
+        </div>
+
+        <div className="flex gap-4">
+          <div className="flex-1 bg-[#0B1120] border border-white/10 rounded-xl p-3 space-y-2">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">HOUR</div>
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={decrementHour}
+                className="w-8 h-8 rounded-full bg-white/5 text-slate-300 flex items-center justify-center text-xs font-bold hover:bg-white/10"
+              >
+                <X size={12} />
+              </button>
+              <span className="text-xl font-bold text-slate-100 font-mono">{hour.padStart(2, '0')}</span>
+              <button
+                type="button"
+                onClick={incrementHour}
+                className="w-8 h-8 rounded-full bg-white/5 text-slate-300 flex items-center justify-center text-xs font-bold hover:bg-white/10"
+              >
+                <Plus size={12} />
+              </button>
+            </div>
+          </div>
+          <div className="flex-1 bg-[#0B1120] border border-white/10 rounded-xl p-3 space-y-2">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">MINUTE</div>
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={decrementMinute}
+                className="w-8 h-8 rounded-full bg-white/5 text-slate-300 flex items-center justify-center text-xs font-bold hover:bg-white/10"
+              >
+                <X size={12} />
+              </button>
+              <span className="text-xl font-bold text-slate-100 font-mono">{minute}</span>
+              <button
+                type="button"
+                onClick={incrementMinute}
+                className="w-8 h-8 rounded-full bg-white/5 text-slate-300 flex items-center justify-center text-xs font-bold hover:bg-white/10"
+              >
+                <Plus size={12} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setPeriod('AM')}
+            className={`flex-1 py-2 rounded-xl text-xs font-bold transition ${period === 'AM' ? 'bg-[#EAB308] text-[#0B1120]' : 'bg-white/5 text-slate-300 border border-white/10 hover:bg-white/10'}`}
+          >
+            AM
+          </button>
+          <button
+            type="button"
+            onClick={() => setPeriod('PM')}
+            className={`flex-1 py-2 rounded-xl text-xs font-bold transition ${period === 'PM' ? 'bg-[#EAB308] text-[#0B1120]' : 'bg-white/5 text-slate-300 border border-white/10 hover:bg-white/10'}`}
+          >
+            PM
+          </button>
+        </div>
+
+        <div className="pt-3 flex gap-2.5">
+          <button type="button" onClick={onClose} className="flex-1 py-2.5 bg-white/5 text-slate-300 hover:text-white text-xs rounded-xl transition border border-white/10">
+            Cancel
+          </button>
+          <button type="button" onClick={() => { onChange(getTimeStr()); onClose(); }} className="flex-1 py-2.5 bg-[#EAB308] text-[#0B1120] font-bold rounded-xl text-xs hover:bg-yellow-400 transition shadow-lg">
+            Save
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const BlockForm: React.FC<BlockFormProps> = ({ title, form, setField, onSave, onClose, onDelete, isTimePickerOpen, setIsTimePickerOpen, editingTimeType, setEditingTimeType, onTimeChange }) => (
   <>
     <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-[#131C31] border border-white/10 rounded-3xl max-w-lg w-full p-6 space-y-5 shadow-2xl animate-fadeIn">
@@ -137,40 +258,47 @@ const BlockForm: React.FC<BlockFormProps> = ({ title, form, setField, onSave, on
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Day</label>
-              <select
-                value={form.day}
-                onChange={setField('day')}
-                className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 focus:border-[#EAB308] focus:outline-none"
-              >
-                {DAYS.map(d => <option key={d} value={d}>{d}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Start Time</label>
-              <select
-                value={form.startTime}
-                onChange={setField('startTime')}
-                className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-mono focus:border-[#EAB308] focus:outline-none"
-              >
-                {ALL_TIME_OPTIONS.map(t => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">End Time</label>
-              <select
-                value={form.endTime}
-                onChange={setField('endTime')}
-                className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-mono focus:border-[#EAB308] focus:outline-none"
-              >
-                {ALL_TIME_OPTIONS.map(t => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Auto Color</label>
-              <div className="flex items-center gap-2 text-xs text-slate-400">
-                <span className="w-2 h-2 rounded-full bg-[#EAB308]" /> Derived from course code
+              <div className="flex flex-wrap gap-1.5">
+                {ALL_DAYS.map(d => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setField('day')( { target: { value: d } } as any )}
+                    className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition ${form.day === d ? 'bg-[#EAB308] text-[#0B1120]' : 'bg-white/5 text-slate-300 border border-white/10 hover:bg-white/10'}`}
+                  >
+                    {d.slice(0, 3)}
+                  </button>
+                ))}
               </div>
             </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="bg-[#0B1120] border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between cursor-pointer group" onClick={() => { setEditingTimeType('start'); setIsTimePickerOpen(true); }}>
+              <span className="text-[10px] font-bold text-slate-500 uppercase">Start</span>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold text-slate-100 font-mono">{form.startTime}</span>
+                <span className="text-[10px] font-bold text-amber-400">EDIT</span>
+              </div>
+            </div>
+            <div className="bg-[#0B1120] border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between cursor-pointer group" onClick={() => { setEditingTimeType('end'); setIsTimePickerOpen(true); }}>
+              <span className="text-[10px] font-bold text-slate-500 uppercase">End</span>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold text-slate-100 font-mono">{form.endTime}</span>
+                <span className="text-[10px] font-bold text-amber-400">EDIT</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Room or place</label>
+            <input
+              type="text"
+              value={form.venue}
+              onChange={setField('venue')}
+              placeholder="e.g. Nursing Hall A"
+              className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 focus:border-[#EAB308] focus:outline-none"
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -200,16 +328,6 @@ const BlockForm: React.FC<BlockFormProps> = ({ title, form, setField, onSave, on
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Venue / Hall</label>
-              <input
-                type="text"
-                value={form.venue}
-                onChange={setField('venue')}
-                placeholder="e.g. Nursing Hall A"
-                className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 focus:border-[#EAB308] focus:outline-none"
-              />
-            </div>
-            <div>
               <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Lecturer</label>
               <input
                 type="text"
@@ -219,15 +337,21 @@ const BlockForm: React.FC<BlockFormProps> = ({ title, form, setField, onSave, on
                 className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-mono focus:border-[#EAB308] focus:outline-none"
               />
             </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Auto Color</label>
+              <div className="flex items-center gap-2 text-xs text-slate-400">
+                <span className="w-2 h-2 rounded-full bg-[#EAB308]" /> Derived from course code
+              </div>
+            </div>
           </div>
 
-          <div className="flex gap-2.5 pt-3">
+          <div className="flex gap-2.5 pt-3 border-t border-white/10">
             <button type="submit" className="flex-1 py-3 bg-[#EAB308] text-[#0B1120] font-bold rounded-xl text-xs hover:bg-yellow-400 transition shadow-lg">
-              Save Block
+              Save changes
             </button>
             {onDelete && (
               <button type="button" onClick={onDelete} className="px-5 py-3 bg-white/5 text-rose-400 hover:text-white text-xs rounded-xl transition">
-                Delete Block
+                Delete
               </button>
             )}
             <button type="button" onClick={onClose} className="px-5 py-3 bg-white/5 text-slate-300 hover:text-white text-xs rounded-xl transition">
@@ -237,6 +361,14 @@ const BlockForm: React.FC<BlockFormProps> = ({ title, form, setField, onSave, on
         </form>
       </div>
     </div>
+
+      {isTimePickerOpen && editingTimeType && (
+        <TimeStepperModal
+          value={editingTimeType === 'start' ? form.startTime : form.endTime}
+          onChange={(timeStr) => onTimeChange(editingTimeType, timeStr)}
+          onClose={() => setIsTimePickerOpen(false)}
+        />
+      )}
   </>
 );
 
@@ -264,6 +396,8 @@ export const TimetablePage: React.FC = () => {
 
   const [form, setForm] = useState<TimetableForm>(DEFAULT_FORM);
   const [draftBlock, setDraftBlock] = useState<ClassBlock | null>(null);
+  const [isTimePickerOpen, setIsTimePickerOpen] = useState<boolean>(false);
+  const [editingTimeType, setEditingTimeType] = useState<'start' | 'end' | null>(null);
 
   const gridStartMinutes = timeToMinutes(GRID_START_TIME);
   const rowButtonRef = useRef<HTMLDivElement>(null);
@@ -272,12 +406,22 @@ export const TimetablePage: React.FC = () => {
     setForm(prev => ({ ...prev, [key]: e.target.value }));
   };
 
+  const handleTimeChange = (type: 'start' | 'end', timeStr: string) => {
+    setForm(prev => {
+      const newForm = { ...prev, [type]: timeStr };
+      if (type === 'start' && timeToMinutes(newForm.startTime) >= timeToMinutes(newForm.endTime)) {
+        newForm.endTime = addMinutes(newForm.startTime, 60);
+      }
+      return newForm;
+    });
+  };
+
   const openAdd = (day: string, time: string) => {
     setDraftBlock(null);
     const start = closestTimeOption(time);
     const startMins = timeToMinutes(start);
     const endMins = startMins + 60;
-    setForm({ ...DEFAULT_FORM, day, startTime: start, endTime: minutesToTime(endMins) });
+    setForm({ ...DEFAULT_FORM, day, startTime: start, endTime: minutesToCompactTime(endMins) });
     setIsAddModalOpen(true);
   };
 
@@ -302,6 +446,8 @@ export const TimetablePage: React.FC = () => {
     setIsEditModalOpen(false);
     setIsDetailsModalOpen(false);
     setDetailsBlock(null);
+    setIsTimePickerOpen(false);
+    setEditingTimeType(null);
   };
 
   const handleSaveBlock = () => {
@@ -357,14 +503,31 @@ export const TimetablePage: React.FC = () => {
     }
   }, []);
 
-  const topFor = (startTime: string) => ((timeToMinutes(startTime) - gridStartMinutes) / 60) * PX_PER_HOUR + 3;
-  const heightFor = (startTime: string, endTime: string) => Math.max(((timeToMinutes(endTime) - timeToMinutes(startTime)) / 60) * PX_PER_HOUR - 4, 32);
+  const topFor = (startTime: string) => ((timeToMinutes(startTime) - gridStartMinutes) / 60) * PX_PER_HOUR + 2;
+  const heightFor = (startTime: string, endTime: string) => Math.max(((timeToMinutes(endTime) - timeToMinutes(startTime)) / 60) * PX_PER_HOUR - 4, 30);
+
+  const formatTimeRange = (start: string, end: string) => {
+    const sParts = start.trim().split(' ');
+    const eParts = end.trim().split(' ');
+    const sHm = sParts[0].split(':');
+    const eHm = eParts[0].split(':');
+    let sH = parseInt(sHm[0] || '0', 10);
+    let eH = parseInt(eHm[0] || '0', 10);
+    const sPeriod = sParts[1];
+    const ePeriod = eParts[1];
+    const sH12 = sH === 0 ? 12 : sH > 12 ? sH - 12 : sH;
+    const eH12 = eH === 0 ? 12 : eH > 12 ? eH - 12 : eH;
+    if (sPeriod === ePeriod) {
+      return `${sH12}:${sHm[1]}–${eH12}:${eHm[1]} ${ePeriod}`;
+    }
+    return `${sH12}:${sHm[1]} ${sPeriod}–${eH12}:${eHm[1]} ${ePeriod}`;
+  };
 
   const handleCellClick = (day: string, e: React.MouseEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const minutes = gridStartMinutes + Math.round(((e.clientY - rect.top) / PX_PER_HOUR) * 60);
     const clamped = Math.min(Math.max(minutes, timeToMinutes(GRID_START_TIME)), timeToMinutes(GRID_END_TIME));
-    openAdd(day, minutesToTime(clamped));
+    openAdd(day, minutesToCompactTime(clamped));
   };
 
   const handleBubbleClick = (e: React.MouseEvent, block: ClassBlock) => {
@@ -408,10 +571,17 @@ export const TimetablePage: React.FC = () => {
         <div className="w-full overflow-x-auto overscroll-x-contain">
           <div className="min-w-max flex flex-col">
             <div className="flex flex-row border-b border-slate-800 shrink-0">
-              <div className="sticky left-0 z-30 w-[62px] shrink-0 bg-[#131C31] border-r border-slate-800 px-2 py-3 text-xs font-bold text-amber-400">
-                TIME
+              <div className="sticky left-0 z-30 w-[62px] shrink-0 bg-[#131C31] border-r border-slate-800">
+                {Array.from({ length: visibleBands }, (_, i) => {
+                  const mins = gridStartMinutes + i * 60;
+                  return (
+                    <div key={i} className="h-16 border-b border-slate-800/60 flex items-start justify-end pr-2 pt-1">
+                      <span className="text-[11px] font-medium text-slate-400">{minutesToCompactTime(mins)}</span>
+                    </div>
+                  );
+                })}
               </div>
-              {DAYS.map(day => (
+              {ALL_DAYS.map(day => (
                 <div key={day} className="w-[102px] sm:w-36 shrink-0 border-r border-slate-800 px-3 py-3 text-xs font-bold text-slate-300 text-center">
                   {day}
                 </div>
@@ -437,17 +607,8 @@ export const TimetablePage: React.FC = () => {
             </div>
 
             <div className="flex flex-row relative" style={{ height: `${visibleBands * PX_PER_HOUR}px` }}>
-              <div className="sticky left-0 z-20 w-[62px] shrink-0 bg-[#131C31] border-r border-slate-800">
-                {Array.from({ length: visibleBands }, (_, i) => {
-                  const mins = gridStartMinutes + i * 60;
-                  return (
-                    <div key={i} className="h-16 border-b border-slate-800/60 flex items-end pr-2 pt-1">
-                      <span className="text-[11px] font-medium text-slate-400">{minutesToTime(mins)}</span>
-                    </div>
-                  );
-                })}
-              </div>
-              {DAYS.map(day => (
+              <div className="sticky left-0 z-20 w-[62px] shrink-0 bg-[#131C31] border-r border-slate-800 hidden" />
+              {ALL_DAYS.map(day => (
                 <div key={day} className="relative w-[102px] sm:w-36 shrink-0 border-r border-slate-800" onClick={e => handleCellClick(day, e)}>
                   {Array.from({ length: visibleBands }).map((_, i) => (
                     <div key={i} className="h-16 border-b border-slate-800/60" />
@@ -467,9 +628,9 @@ export const TimetablePage: React.FC = () => {
                             height: `${heightFor(block.startTime, block.endTime)}px`,
                           }}
                         >
-                          <div className={`z-20 rounded-xl border px-2.5 py-1.5 flex flex-col justify-center overflow-hidden shadow-sm ${style.bg} ${style.border} group transition`}>
-                            <p className="text-xs font-semibold truncate">{block.courseTitle}</p>
-                            <p className="text-[10px] opacity-80 truncate">{block.startTime} — {block.endTime}</p>
+                          <div className={`z-20 rounded-xl border px-2 py-1 flex flex-col items-center justify-center text-center overflow-hidden ${style.bg} ${style.border} shadow-sm group transition`}>
+                            <p className="text-xs font-semibold leading-tight line-clamp-2 w-full">{block.courseTitle}</p>
+                            <p className="text-[10px] font-medium opacity-85 whitespace-nowrap mt-0.5">{formatTimeRange(block.startTime, block.endTime)}</p>
                           </div>
                         </div>
                       );
@@ -503,6 +664,11 @@ export const TimetablePage: React.FC = () => {
           setField={setField}
           onSave={handleSaveBlock}
           onClose={closeModals}
+          isTimePickerOpen={isTimePickerOpen}
+          setIsTimePickerOpen={setIsTimePickerOpen}
+          editingTimeType={editingTimeType}
+          setEditingTimeType={setEditingTimeType}
+          onTimeChange={handleTimeChange}
         />
       )}
 
@@ -514,6 +680,11 @@ export const TimetablePage: React.FC = () => {
           onSave={handleSaveBlock}
           onClose={closeModals}
           onDelete={() => { handleDeleteBlock(draftBlock?.id || ''); }}
+          isTimePickerOpen={isTimePickerOpen}
+          setIsTimePickerOpen={setIsTimePickerOpen}
+          editingTimeType={editingTimeType}
+          setEditingTimeType={setEditingTimeType}
+          onTimeChange={handleTimeChange}
         />
       )}
 

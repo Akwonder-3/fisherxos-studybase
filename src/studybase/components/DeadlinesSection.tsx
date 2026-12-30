@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Clock, CheckCircle2, Plus, Trash2, X, Pencil } from 'lucide-react';
 import { format, differenceInDays, isToday, isPast, parseISO } from 'date-fns';
+import { TimeStepperModal } from '../pages/TimetablePage';
 
 interface Deadline {
   id: string;
@@ -28,6 +29,8 @@ export const DeadlinesSection: React.FC = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
   const [editingDeadline, setEditingDeadline] = useState<Deadline | null>(null);
+  const [isTimePickerOpen, setIsTimePickerOpen] = useState<boolean>(false);
+  const [editingTimeType, setEditingTimeType] = useState<'new' | 'edit' | null>(null);
 
   const [newTitle, setNewTitle] = useState<string>('Clinical Logbook Entry');
   const [newCourse, setNewCourse] = useState<string>('NUR 309');
@@ -114,6 +117,14 @@ export const DeadlinesSection: React.FC = () => {
   const handleDeleteEdit = () => {
     if (!editingDeadline) return;
     handleDelete(editingDeadline.id, {} as React.MouseEvent);
+  };
+
+  const handleTimeChange = (type: 'new' | 'edit', timeStr: string) => {
+    if (type === 'new') {
+      setNewDueTime(timeStr);
+    } else {
+      setEditDueTime(timeStr);
+    }
   };
 
   const getStatusDisplay = (dateStr: string, timeStr: string, completed: boolean) => {
@@ -282,20 +293,13 @@ export const DeadlinesSection: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Due Time</label>
-                  <select
-                    value={newDueTime}
-                    onChange={e => setNewDueTime(e.target.value)}
-                    required
-                    className="w-full bg-[#0B1120] border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-mono focus:border-[#EAB308] focus:outline-none"
+                  <div
+                    className="bg-[#0B1120] border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between cursor-pointer group"
+                    onClick={() => { setEditingTimeType('new'); setIsTimePickerOpen(true); }}
                   >
-                    {[
-                      '06:00 AM','06:30 AM','07:00 AM','07:30 AM','08:00 AM','08:30 AM','09:00 AM','09:30 AM',
-                      '10:00 AM','10:30 AM','11:00 AM','11:30 AM','12:00 PM','12:30 PM','01:00 PM','01:30 PM',
-                      '02:00 PM','02:30 PM','03:00 PM','03:30 PM','04:00 PM','04:30 PM','05:00 PM','05:30 PM',
-                      '06:00 PM','06:30 PM','07:00 PM','07:30 PM','08:00 PM','08:30 PM','09:00 PM','09:30 PM',
-                      '10:00 PM'
-                    ].map(t => <option key={t} value={t}>{t}</option>)}
-                  </select>
+                    <span className="text-sm font-semibold text-slate-100 font-mono">{newDueTime}</span>
+                    <span className="text-[10px] font-bold text-amber-400">EDIT</span>
+                  </div>
                 </div>
               </div>
 
@@ -421,20 +425,13 @@ export const DeadlinesSection: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Due Time</label>
-                  <select
-                    value={editDueTime}
-                    onChange={e => setEditDueTime(e.target.value)}
-                    required
-                    className="w-full bg-[#0B1120] border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-mono focus:border-[#EAB308] focus:outline-none"
+                  <div
+                    className="bg-[#0B1120] border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between cursor-pointer group"
+                    onClick={() => { setEditingTimeType('edit'); setIsTimePickerOpen(true); }}
                   >
-                    {[
-                      '06:00 AM','06:30 AM','07:00 AM','07:30 AM','08:00 AM','08:30 AM','09:00 AM','09:30 AM',
-                      '10:00 AM','10:30 AM','11:00 AM','11:30 AM','12:00 PM','12:30 PM','01:00 PM','01:30 PM',
-                      '02:00 PM','02:30 PM','03:00 PM','03:30 PM','04:00 PM','04:30 PM','05:00 PM','05:30 PM',
-                      '06:00 PM','06:30 PM','07:00 PM','07:30 PM','08:00 PM','08:30 PM','09:00 PM','09:30 PM',
-                      '10:00 PM'
-                    ].map(t => <option key={t} value={t}>{t}</option>)}
-                  </select>
+                    <span className="text-sm font-semibold text-slate-100 font-mono">{editDueTime}</span>
+                    <span className="text-[10px] font-bold text-amber-400">EDIT</span>
+                  </div>
                 </div>
               </div>
 
@@ -499,6 +496,14 @@ export const DeadlinesSection: React.FC = () => {
             </form>
           </div>
         </div>
+      )}
+
+      {isTimePickerOpen && editingTimeType && (
+        <TimeStepperModal
+          value={editingTimeType === 'new' ? newDueTime : editDueTime}
+          onChange={(timeStr) => handleTimeChange(editingTimeType, timeStr)}
+          onClose={() => setIsTimePickerOpen(false)}
+        />
       )}
     </div>
   );
