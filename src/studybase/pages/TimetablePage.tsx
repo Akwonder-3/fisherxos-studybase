@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Calendar, Plus, Trash2, Edit3, BookOpen, X, Grid, MapPin, User } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Calendar, Plus, Trash2, BookOpen, X, Grid, MapPin, User, ChevronUp, ChevronDown, Pencil } from 'lucide-react';
 import { useStudyBase } from '../context/StudyBaseContext';
 import { DeadlinesSection } from '../components/DeadlinesSection';
 
@@ -119,6 +119,112 @@ const DURATION_OPTIONS = [
   { minutes: 120, label: '2 hours' },
 ];
 
+const TIME_PICKER_HOURS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+const TIME_PICKER_MINUTES = ['00', '15', '30', '45'];
+const TIME_PICKER_PERIODS = ['AM', 'PM'];
+
+type TimePickerProps = {
+  value: string;
+  onChange: (timeStr: string) => void;
+  onClose: () => void;
+};
+
+const TimePicker: React.FC<TimePickerProps> = ({ value, onChange, onClose }) => {
+  const [hour, setHour] = useState<string>('');
+  const [minute, setMinute] = useState<string>('');
+  const [period, setPeriod] = useState<string>('');
+
+  useEffect(() => {
+    const parts = value.trim().split(' ');
+    if (parts.length >= 2) {
+      const hm = parts[0].split(':');
+      const hVal = hm[0] ? String(parseInt(hm[0], 10)) : '8';
+      setHour(hVal);
+      setMinute(hm[1] || '00');
+      setPeriod(parts[1]);
+    }
+  }, [value]);
+
+  const getTimeStr = () => {
+    const h = String(hour).padStart(2, '0');
+    return `${h}:${minute} ${period}`;
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-[#131C31] border border-white/10 rounded-3xl max-w-md w-full p-6 space-y-5 shadow-2xl animate-fadeIn">
+        <div className="flex items-center justify-between pb-3 border-b border-white/10">
+          <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+            <Calendar className="text-[#EAB308]" size={20} /> Set Time
+          </h3>
+          <button type="button" onClick={onClose} className="p-1.5 bg-white/5 text-slate-400 hover:text-white rounded-xl">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="space-y-3">
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <div className="text-[10px] font-bold text-slate-400 uppercase mb-1.5">Hour</div>
+              <div className="grid grid-cols-3 gap-1">
+                {TIME_PICKER_HOURS.map(h => (
+                  <button
+                    key={h}
+                    type="button"
+                    onClick={() => setHour(h)}
+                    className={`py-1.5 rounded-lg text-xs font-bold transition ${hour === h ? 'bg-[#EAB308] text-[#0B1120]' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
+                  >
+                    {h}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-bold text-slate-400 uppercase mb-1.5">Minute</div>
+              <div className="grid grid-cols-2 gap-1">
+                {TIME_PICKER_MINUTES.map(m => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setMinute(m)}
+                    className={`py-1.5 rounded-lg text-xs font-bold transition ${minute === m ? 'bg-[#EAB308] text-[#0B1120]' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-bold text-slate-400 uppercase mb-1.5">Period</div>
+              <div className="flex gap-1">
+                {TIME_PICKER_PERIODS.map(p => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setPeriod(p)}
+                    className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition ${period === p ? 'bg-[#EAB308] text-[#0B1120]' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-2 flex gap-2.5">
+            <button type="button" onClick={onClose} className="flex-1 py-2.5 bg-white/5 text-slate-300 hover:text-white text-xs rounded-xl transition border border-white/10">
+              Cancel
+            </button>
+            <button type="button" onClick={() => { onChange(getTimeStr()); onClose(); }} className="flex-1 py-2.5 bg-[#EAB308] text-[#0B1120] font-bold rounded-xl text-xs hover:bg-yellow-400 transition shadow-lg">
+              Save
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 type BlockFormProps = {
   title: string;
   form: TimetableForm;
@@ -126,124 +232,134 @@ type BlockFormProps = {
   onSave: () => void;
   onClose: () => void;
   onDelete?: () => void;
+  isTimePickerOpen: boolean;
+  setIsTimePickerOpen: (open: boolean) => void;
+  onTimeChange: (timeStr: string) => void;
 };
 
-const BlockForm: React.FC<BlockFormProps> = ({ title, form, setField, onSave, onClose, onDelete }) => (
-  <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div className="bg-[#131C31] border border-white/10 rounded-3xl max-w-lg w-full p-6 space-y-5 shadow-2xl animate-fadeIn">
-      <div className="flex items-center justify-between pb-3 border-b border-white/10">
-        <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
-          <BookOpen className="text-[#EAB308]" size={20} /> {title}
-        </h3>
-        <button type="button" onClick={onClose} className="p-1.5 bg-white/5 text-slate-400 hover:text-white rounded-xl">
-          <X size={18} />
-        </button>
-      </div>
+const BlockForm: React.FC<BlockFormProps> = ({ title, form, setField, onSave, onClose, onDelete, isTimePickerOpen, setIsTimePickerOpen, onTimeChange }) => (
+  <>
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-[#131C31] border border-white/10 rounded-3xl max-w-lg w-full p-6 space-y-5 shadow-2xl animate-fadeIn">
+        <div className="flex items-center justify-between pb-3 border-b border-white/10">
+          <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+            <BookOpen className="text-[#EAB308]" size={20} /> {title}
+          </h3>
+          <button type="button" onClick={onClose} className="p-1.5 bg-white/5 text-slate-400 hover:text-white rounded-xl">
+            <X size={18} />
+          </button>
+        </div>
 
-      <form onSubmit={onSave} className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Day</label>
-            <select
-              value={form.day}
-              onChange={setField('day')}
-              className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 focus:border-[#EAB308] focus:outline-none"
-            >
-              {DAYS.map(d => <option key={d} value={d}>{d}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Start Time</label>
-            <select
-              value={form.time}
-              onChange={setField('time')}
-              className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-mono focus:border-[#EAB308] focus:outline-none"
-            >
-              {ALL_TIME_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Duration</label>
-            <select
-              value={String(form.duration)}
-              onChange={setField('duration')}
-              className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-mono focus:border-[#EAB308] focus:outline-none"
-            >
-              {DURATION_OPTIONS.map(o => <option key={o.minutes} value={String(o.minutes)}>{o.label}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Auto Color</label>
-            <div className="flex items-center gap-2 text-xs text-slate-400">
-              <span className="w-2 h-2 rounded-full bg-[#EAB308]" /> Derived from course code
+        <form onSubmit={onSave} className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Day</label>
+              <select
+                value={form.day}
+                onChange={setField('day')}
+                className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 focus:border-[#EAB308] focus:outline-none"
+              >
+                {DAYS.map(d => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Start Time</label>
+              <button
+                type="button"
+                onClick={() => setIsTimePickerOpen(true)}
+                className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-mono focus:border-[#EAB308] focus:outline-none flex items-center justify-between"
+              >
+                <span>{form.time}</span>
+                <Calendar size={14} className="text-slate-400" />
+              </button>
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Duration</label>
+              <select
+                value={String(form.duration)}
+                onChange={setField('duration')}
+                className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-mono focus:border-[#EAB308] focus:outline-none"
+              >
+                {DURATION_OPTIONS.map(o => <option key={o.minutes} value={String(o.minutes)}>{o.label}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Auto Color</label>
+              <div className="flex items-center gap-2 text-xs text-slate-400">
+                <span className="w-2 h-2 rounded-full bg-[#EAB308]" /> Derived from course code
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Course Code</label>
-            <input
-              type="text"
-              value={form.courseCode}
-              onChange={setField('courseCode')}
-              placeholder="e.g. NUR 301"
-              required
-              className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-mono focus:border-[#EAB308] focus:outline-none"
-            />
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Course Code</label>
+              <input
+                type="text"
+                value={form.courseCode}
+                onChange={setField('courseCode')}
+                placeholder="e.g. NUR 301"
+                required
+                className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-mono focus:border-[#EAB308] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Course Title</label>
+              <input
+                type="text"
+                value={form.courseTitle}
+                onChange={setField('courseTitle')}
+                placeholder="e.g. Adult Health"
+                required
+                className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-mono focus:border-[#EAB308] focus:outline-none"
+              />
+            </div>
           </div>
-          <div>
-            <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Course Title</label>
-            <input
-              type="text"
-              value={form.courseTitle}
-              onChange={setField('courseTitle')}
-              placeholder="e.g. Adult Health"
-              required
-              className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-mono focus:border-[#EAB308] focus:outline-none"
-            />
-          </div>
-        </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Venue / Hall</label>
-            <input
-              type="text"
-              value={form.venue}
-              onChange={setField('venue')}
-              placeholder="e.g. Nursing Hall A"
-              className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 focus:border-[#EAB308] focus:outline-none"
-            />
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Venue / Hall</label>
+              <input
+                type="text"
+                value={form.venue}
+                onChange={setField('venue')}
+                placeholder="e.g. Nursing Hall A"
+                className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 focus:border-[#EAB308] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Lecturer</label>
+              <input
+                type="text"
+                value={form.lecturer}
+                onChange={setField('lecturer')}
+                placeholder="e.g. Dr. Akoto"
+                className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-mono focus:border-[#EAB308] focus:outline-none"
+              />
+            </div>
           </div>
-          <div>
-            <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Lecturer</label>
-            <input
-              type="text"
-              value={form.lecturer}
-              onChange={setField('lecturer')}
-              placeholder="e.g. Dr. Akoto"
-              className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 focus:border-[#EAB308] focus:outline-none"
-            />
-          </div>
-        </div>
 
-        <div className="flex gap-2.5 pt-3">
-          <button type="submit" className="flex-1 py-3 bg-[#EAB308] text-[#0B1120] font-bold rounded-xl text-xs hover:bg-yellow-400 transition shadow-lg">
-            Save Block
-          </button>
-          {onDelete && (
-            <button type="button" onClick={onDelete} className="px-5 py-3 bg-white/5 text-rose-400 hover:text-white text-xs rounded-xl transition">
-              Delete Block
+          <div className="flex gap-2.5 pt-3">
+            <button type="submit" className="flex-1 py-3 bg-[#EAB308] text-[#0B1120] font-bold rounded-xl text-xs hover:bg-yellow-400 transition shadow-lg">
+              Save Block
             </button>
-          )}
-          <button type="button" onClick={onClose} className="px-5 py-3 bg-white/5 text-slate-300 hover:text-white text-xs rounded-xl transition">
-            Cancel
-          </button>
-        </div>
-      </form>
+            {onDelete && (
+              <button type="button" onClick={onDelete} className="px-5 py-3 bg-white/5 text-rose-400 hover:text-white text-xs rounded-xl transition">
+                Delete Block
+              </button>
+            )}
+            <button type="button" onClick={onClose} className="px-5 py-3 bg-white/5 text-slate-300 hover:text-white text-xs rounded-xl transition">
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
-  </div>
+
+    {isTimePickerOpen && (
+      <TimePicker value={form.time} onChange={onTimeChange} onClose={() => setIsTimePickerOpen(false)} />
+    )}
+  </>
 );
 
 export const TimetablePage: React.FC = () => {
@@ -264,16 +380,23 @@ export const TimetablePage: React.FC = () => {
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState<boolean>(false);
   const [visibleBands, setVisibleBands] = useState<number>(16);
-  const [rowMenuOpen, setRowMenuOpen] = useState<boolean>(false);
+  const [rowPopoverOpen, setRowPopoverOpen] = useState<boolean>(false);
+  const [rowButtonRect, setRowButtonRect] = useState<DOMRect | null>(null);
   const [detailsBlock, setDetailsBlock] = useState<ClassBlock | null>(null);
 
   const [form, setForm] = useState<TimetableForm>(DEFAULT_FORM);
   const [draftBlock, setDraftBlock] = useState<ClassBlock | null>(null);
+  const [isTimePickerOpen, setIsTimePickerOpen] = useState<boolean>(false);
 
   const gridStartMinutes = timeToMinutes(GRID_START_TIME);
+  const rowButtonRef = useRef<HTMLDivElement>(null);
 
   const setField = (key: keyof TimetableForm) => (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) => {
     setForm(prev => ({ ...prev, [key]: e.target.value }));
+  };
+
+  const handleTimeChange = (timeStr: string) => {
+    setForm(prev => ({ ...prev, time: timeStr }));
   };
 
   const openAdd = (day: string, time: string) => {
@@ -303,6 +426,7 @@ export const TimetablePage: React.FC = () => {
     setIsEditModalOpen(false);
     setIsDetailsModalOpen(false);
     setDetailsBlock(null);
+    setIsTimePickerOpen(false);
   };
 
   const handleSaveBlock = () => {
@@ -343,16 +467,24 @@ export const TimetablePage: React.FC = () => {
 
   const handleAddRow = () => {
     setVisibleBands(prev => Math.min(prev + 1, MAX_BANDS));
-    setRowMenuOpen(false);
+    setRowPopoverOpen(false);
+    setRowPopoverOpen(false);
   };
 
   const handleRemoveRow = () => {
     setVisibleBands(prev => Math.max(prev - 1, MIN_BANDS));
-    setRowMenuOpen(false);
+    setRowPopoverOpen(false);
+    setRowPopoverOpen(false);
   };
 
+  const captureRowButtonRect = useCallback(() => {
+    if (rowButtonRef.current) {
+      setRowButtonRect(rowButtonRef.current.getBoundingClientRect());
+    }
+  }, []);
+
   const topFor = (startTime: string) => ((timeToMinutes(startTime) - gridStartMinutes) / 60) * PX_PER_HOUR + 1;
-  const heightFor = (startTime: string, endTime: string) => Math.max(((timeToMinutes(endTime) - timeToMinutes(startTime)) / 60) * PX_PER_HOUR - 2, 26);
+  const heightFor = (startTime: string, endTime: string) => Math.max(((timeToMinutes(endTime) - timeToMinutes(startTime)) / 60) * PX_PER_HOUR - 4, 26);
 
   const handleCellClick = (day: string, e: React.MouseEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -373,30 +505,14 @@ export const TimetablePage: React.FC = () => {
 
   return (
     <div className="space-y-8 animate-fadeIn max-w-7xl mx-auto pb-16">
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 bg-gradient-to-r from-[#131C31] to-[#0B1120] p-6 rounded-3xl border border-white/10 shadow-2xl">
+      <div className="flex flex-col items-start gap-4 bg-gradient-to-r from-[#131C31] to-[#0B1120] p-6 rounded-3xl border border-white/10 shadow-2xl">
         <div className="flex items-center gap-4">
           <div className="p-4 bg-[#EAB308] text-[#0B1120] rounded-2xl shadow-lg"><Calendar size={32} /></div>
           <div>
-            <span className="text-[10px] font-extrabold text-[#EAB308] uppercase tracking-widest">CATEGORY 1 • DASHBOARD</span>
-            <h1 className="text-2xl md:text-3xl font-black tracking-tight">Weekly Class Grid</h1>
-            <p className="text-slate-400 text-sm mt-1">Sleek Base44 Nurser schedule & deadlines tracker tailored for Ghana tertiary students.</p>
+            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-white tracking-tight">Timetable &amp; Deadlines</h1>
+            <p className="text-[11px] font-bold uppercase tracking-widest text-amber-400 mt-1">WEEKLY SCHEDULE &amp; ACADEMIC PLANNER</p>
+            <p className="text-xs sm:text-sm text-slate-400 mt-1.5">Map every lecture, lab, and deadline—stay ahead of your semester without missing a beat.</p>
           </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setIsEditMode(!isEditMode)}
-            className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition shadow-md ${isEditMode ? 'bg-emerald-500 text-white' : 'bg-white/10 text-slate-200 border border-white/10 hover:bg-white/15'}`}
-          >
-            <Edit3 size={16} /> {isEditMode ? 'Done Editing' : 'EDIT'}
-          </button>
-          <button
-            type="button"
-            onClick={() => { setDraftBlock(null); setIsAddModalOpen(true); }}
-            className="px-5 py-2.5 bg-[#EAB308] text-[#0B1120] font-bold rounded-xl hover:bg-yellow-400 transition shadow-lg flex items-center gap-2 text-xs"
-          >
-            <Plus size={16} /> Add block
-          </button>
         </div>
       </div>
 
@@ -404,18 +520,27 @@ export const TimetablePage: React.FC = () => {
         <div className="flex items-center justify-between flex-wrap gap-4 border-b border-white/10 pb-4">
           <div className="flex items-center gap-2">
             <Grid className="text-[#EAB308]" size={20} />
-            <h2 className="text-lg font-extrabold text-slate-100">Schedule Grid (Monday — Friday)</h2>
+            <h2 className="text-lg font-extrabold text-slate-100">The Timetable Grid</h2>
           </div>
-          {isEditMode && (
-            <div className="flex items-center gap-2">
-              <button type="button" onClick={handleAddRow} className="px-3 py-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-xl font-bold text-xs hover:bg-emerald-500/35 transition">
-                + Add Row
-              </button>
-              <button type="button" onClick={handleRemoveRow} className="px-3 py-1.5 bg-rose-500/20 text-rose-300 border border-rose-500/30 rounded-xl font-bold text-xs hover:bg-rose-500/35 transition">
-                - Remove Row
-              </button>
-            </div>
-          )}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsEditMode(!isEditMode)}
+              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition ${isEditMode ? 'bg-[#EAB308] text-[#0B1120]' : 'bg-white/5 text-slate-300 border border-white/10 hover:bg-white/10'}`}
+            >
+              <Pencil size={16} /> {isEditMode ? 'Done' : 'Edit'}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setDraftBlock(null); setIsAddModalOpen(true); }}
+              className="flex flex-col items-center gap-1"
+            >
+              <div className="w-8 h-8 rounded-full bg-[#EAB308] text-[#0B1120] font-black flex items-center justify-center text-xs shadow-lg">
+                <Plus size={14} />
+              </div>
+              <span className="text-[10px] font-bold text-slate-100">Add block</span>
+            </button>
+          </div>
         </div>
 
         <div className="w-full overflow-x-auto overscroll-x-contain">
@@ -429,32 +554,24 @@ export const TimetablePage: React.FC = () => {
                   {day}
                 </div>
               ))}
-              <div className="w-16 shrink-0 px-2 py-2 flex items-center justify-center">
-                <div className="relative inline-block">
-                  <button
-                    type="button"
-                    onClick={e => { e.stopPropagation(); setRowMenuOpen(!rowMenuOpen); }}
-                    className="flex items-center justify-center gap-1 text-[10px] font-mono font-bold text-slate-100 hover:text-[#EAB308] transition"
-                  >
-                    <span>^</span> ROW <span>v</span>
-                  </button>
-                  {rowMenuOpen && (
-                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 w-32 bg-[#131C31] border border-white/10 rounded-xl shadow-2xl p-2">
-                      <button
-                        onClick={handleAddRow}
-                        className="w-full text-left text-xs text-emerald-400 font-bold py-1.5 px-2 hover:bg-emerald-500/10 rounded-lg transition"
-                      >
-                        ▲ Add Row
-                      </button>
-                      <button
-                        onClick={handleRemoveRow}
-                        className="w-full text-left text-xs text-rose-400 font-bold py-1.5 px-2 hover:bg-rose-500/10 rounded-lg transition"
-                      >
-                        ▼ Remove Row
-                      </button>
-                    </div>
-                  )}
-                </div>
+              <div
+                className="w-16 shrink-0 px-2 py-2 flex items-center justify-center relative"
+                ref={rowButtonRef}
+                onClick={e => {
+                  e.stopPropagation();
+                  captureRowButtonRect();
+                  setRowPopoverOpen(!rowPopoverOpen);
+                  setRowPopoverOpen(false);
+                }}
+              >
+                <button
+                  type="button"
+                  className="flex flex-col items-center justify-center gap-0.5 leading-tight text-[10px] font-mono font-bold text-slate-100 hover:text-[#EAB308] transition"
+                >
+                  <ChevronUp size={14} className="mb-0.5" />
+                  <span>ROW</span>
+                  <ChevronDown size={14} className="mt-0.5" />
+                </button>
               </div>
             </div>
 
@@ -489,9 +606,9 @@ export const TimetablePage: React.FC = () => {
                             height: `${heightFor(block.startTime, block.endTime)}px`,
                           }}
                         >
-                          <div className={`rounded-xl border p-1.5 overflow-hidden flex flex-col justify-between ${style.bg} ${style.border} shadow-sm group transition hover:scale-[1.01]`}>
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-1.5">
+                          <div className={`rounded-xl border border-current/30 px-2 py-1.5 shadow-sm overflow-hidden ${style.bg} shadow-sm group transition`}>
+                            <div className="flex items-center justify-between gap-1">
+                              <div className="flex items-center gap-1">
                                 <span className={`${style.dot} w-2 h-2 rounded-full`} />
                                 <span className={`text-[10px] font-black uppercase tracking-wider ${style.text}`}>
                                   {block.courseCode}
@@ -509,7 +626,7 @@ export const TimetablePage: React.FC = () => {
                               )}
                             </div>
                             <p className="font-bold text-xs text-slate-100 line-clamp-2">{block.courseTitle}</p>
-                            <div className="mt-1.5 flex items-center gap-1 text-[10px] text-slate-400">
+                            <div className="mt-1 flex items-center gap-1 text-[10px] text-slate-400">
                               <MapPin size={12} className="shrink-0" />
                               <span className="truncate">{block.venue}</span>
                             </div>
@@ -539,6 +656,9 @@ export const TimetablePage: React.FC = () => {
           setField={setField}
           onSave={handleSaveBlock}
           onClose={closeModals}
+          isTimePickerOpen={isTimePickerOpen}
+          setIsTimePickerOpen={setIsTimePickerOpen}
+          onTimeChange={handleTimeChange}
         />
       )}
 
@@ -550,6 +670,9 @@ export const TimetablePage: React.FC = () => {
           onSave={handleSaveBlock}
           onClose={closeModals}
           onDelete={() => { handleDeleteBlock(draftBlock?.id || ''); }}
+          isTimePickerOpen={isTimePickerOpen}
+          setIsTimePickerOpen={setIsTimePickerOpen}
+          onTimeChange={handleTimeChange}
         />
       )}
 
@@ -572,7 +695,7 @@ export const TimetablePage: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-4 text-xs text-slate-400">
                 <div>
-                  <div className="text-[10px] font-bold text-slate-500 uppercase mb-1">Day & Time</div>
+                  <div className="text-[10px] font-bold text-slate-500 uppercase mb-1">Day &amp; Time</div>
                   <div className="text-slate-100 font-mono">{detailsBlock.day} • {detailsBlock.startTime} — {detailsBlock.endTime}</div>
                 </div>
                 <div>
@@ -599,6 +722,43 @@ export const TimetablePage: React.FC = () => {
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {rowPopoverOpen && rowButtonRect && (
+        <div
+          className="fixed z-50"
+          style={{
+            top: `${rowButtonRect.bottom + 6}px`,
+            left: `${rowButtonRect.left}px`,
+          }}
+        >
+          <div className="bg-[#131C31] border border-white/10 rounded-xl shadow-2xl p-2 w-48">
+            <button
+              onClick={handleAddRow}
+              className="w-full text-left text-xs text-emerald-400 font-bold py-1.5 px-3 hover:bg-emerald-500/10 rounded-lg transition"
+            >
+              ^ Add earliest row
+            </button>
+            <button
+              onClick={handleRemoveRow}
+              className="w-full text-left text-xs text-rose-400 font-bold py-1.5 px-3 hover:bg-rose-500/10 rounded-lg transition"
+            >
+              × Delete earliest row
+            </button>
+            <button
+              onClick={handleAddRow}
+              className="w-full text-left text-xs text-emerald-400 font-bold py-1.5 px-3 hover:bg-emerald-500/10 rounded-lg transition"
+            >
+              v Add latest row
+            </button>
+            <button
+              onClick={handleRemoveRow}
+              className="w-full text-left text-xs text-rose-400 font-bold py-1.5 px-3 hover:bg-rose-500/10 rounded-lg transition"
+            >
+              × Delete latest row
+            </button>
           </div>
         </div>
       )}
