@@ -129,7 +129,7 @@ export const StudyBaseShell: React.FC<{ children: React.ReactNode; currentTab: V
           </div>
           <div className="w-9 h-9 rounded-full bg-[#EAB308] text-[#0B1120] font-bold flex items-center justify-center shadow-md">{userProfile.name.slice(0, 2).toUpperCase()}</div>
         </header>
-        <main className="flex-1 min-w-0 w-full max-w-full overflow-x-hidden px-3 sm:px-6 py-4">{children}</main>
+        <main className="flex-1 min-w-0 w-full max-w-[100vw] overflow-x-hidden px-3 sm:px-6 py-4 box-border">{children}</main>
         <StudyBuddyWidget />
       </div>
     </div>

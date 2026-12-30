@@ -124,17 +124,18 @@ type BlockFormProps = {
   form: TimetableForm;
   setField: (key: keyof TimetableForm) => (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) => void;
   onSave: () => void;
+  onClose: () => void;
   onDelete?: () => void;
 };
 
-const BlockForm: React.FC<BlockFormProps> = ({ title, form, setField, onSave, onDelete }) => (
+const BlockForm: React.FC<BlockFormProps> = ({ title, form, setField, onSave, onClose, onDelete }) => (
   <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div className="bg-[#131C31] border border-white/10 rounded-3xl max-w-lg w-full p-6 space-y-5 shadow-2xl animate-fadeIn">
       <div className="flex items-center justify-between pb-3 border-b border-white/10">
         <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
           <BookOpen className="text-[#EAB308]" size={20} /> {title}
         </h3>
-        <button type="button" onClick={onSave} className="p-1.5 bg-white/5 text-slate-400 hover:text-white rounded-xl">
+        <button type="button" onClick={onClose} className="p-1.5 bg-white/5 text-slate-400 hover:text-white rounded-xl">
           <X size={18} />
         </button>
       </div>
@@ -236,7 +237,7 @@ const BlockForm: React.FC<BlockFormProps> = ({ title, form, setField, onSave, on
               Delete Block
             </button>
           )}
-          <button type="button" onClick={onSave} className="px-5 py-3 bg-white/5 text-slate-300 hover:text-white text-xs rounded-xl transition">
+          <button type="button" onClick={onClose} className="px-5 py-3 bg-white/5 text-slate-300 hover:text-white text-xs rounded-xl transition">
             Cancel
           </button>
         </div>
@@ -267,7 +268,7 @@ export const TimetablePage: React.FC = () => {
   const [detailsBlock, setDetailsBlock] = useState<ClassBlock | null>(null);
 
   const [form, setForm] = useState<TimetableForm>(DEFAULT_FORM);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftBlock, setDraftBlock] = useState<ClassBlock | null>(null);
 
   const gridStartMinutes = timeToMinutes(GRID_START_TIME);
 
@@ -276,12 +277,13 @@ export const TimetablePage: React.FC = () => {
   };
 
   const openAdd = (day: string, time: string) => {
+    setDraftBlock(null);
     setForm({ ...DEFAULT_FORM, day, time: closestTimeOption(time) });
-    setEditingId(null);
     setIsAddModalOpen(true);
   };
 
   const openEdit = (block: ClassBlock) => {
+    setDraftBlock(block);
     setForm({
       day: block.day,
       time: block.startTime,
@@ -291,14 +293,35 @@ export const TimetablePage: React.FC = () => {
       venue: block.venue,
       lecturer: block.lecturer ?? '',
     });
-    setEditingId(block.id);
     setIsEditModalOpen(true);
+  };
+
+  const closeModals = () => {
+    setDraftBlock(null);
+    setForm(DEFAULT_FORM);
+    setIsAddModalOpen(false);
+    setIsEditModalOpen(false);
+    setIsDetailsModalOpen(false);
+    setDetailsBlock(null);
   };
 
   const handleSaveBlock = () => {
     if (!form.courseCode.trim() || !form.courseTitle.trim()) return;
+    const startMinutes = timeToMinutes(form.time);
+    const endMinutes = startMinutes + form.duration;
+    const conflict = classes.find(c => {
+      if (c.day !== form.day) return false;
+      if (draftBlock && c.id === draftBlock.id) return false;
+      const cStart = timeToMinutes(c.startTime);
+      const cEnd = timeToMinutes(c.endTime);
+      return startMinutes < cEnd && cStart < endMinutes;
+    });
+    if (conflict) {
+      alert(`Overlaps with ${conflict.courseCode} on ${conflict.day} — adjust time first`);
+      return;
+    }
     const block: ClassBlock = {
-      id: editingId || `cb_${Date.now()}`,
+      id: draftBlock?.id || `cb_${Date.now()}`,
       day: form.day,
       startTime: form.time,
       endTime: addMinutes(form.time, form.duration),
@@ -307,16 +330,13 @@ export const TimetablePage: React.FC = () => {
       venue: form.venue,
       lecturer: form.lecturer.trim() || undefined,
     };
-    setClasses(prev => (editingId ? prev.map(c => (c.id === editingId ? block : c)) : [...prev, block]));
-    setEditingId(null);
-    setForm(DEFAULT_FORM);
-    setIsAddModalOpen(false);
-    setIsEditModalOpen(false);
+    setClasses(prev => (draftBlock ? prev.map(c => (c.id === draftBlock.id ? block : c)) : [...prev, block]));
+    closeModals();
   };
 
   const handleDeleteBlock = (id: string) => {
     setClasses(prev => prev.filter(c => c.id !== id));
-    setEditingId(null);
+    setDraftBlock(null);
     setIsEditModalOpen(false);
     setIsDetailsModalOpen(false);
   };
@@ -331,8 +351,8 @@ export const TimetablePage: React.FC = () => {
     setRowMenuOpen(false);
   };
 
-  const topFor = (startTime: string) => ((timeToMinutes(startTime) - gridStartMinutes) / 60) * PX_PER_HOUR;
-  const heightFor = (startTime: string, endTime: string) => ((timeToMinutes(endTime) - timeToMinutes(startTime)) / 60) * PX_PER_HOUR;
+  const topFor = (startTime: string) => ((timeToMinutes(startTime) - gridStartMinutes) / 60) * PX_PER_HOUR + 1;
+  const heightFor = (startTime: string, endTime: string) => Math.max(((timeToMinutes(endTime) - timeToMinutes(startTime)) / 60) * PX_PER_HOUR - 2, 26);
 
   const handleCellClick = (day: string, e: React.MouseEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -372,10 +392,10 @@ export const TimetablePage: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => { setEditingId(null); setIsAddModalOpen(true); }}
+            onClick={() => { setDraftBlock(null); setIsAddModalOpen(true); }}
             className="px-5 py-2.5 bg-[#EAB308] text-[#0B1120] font-bold rounded-xl hover:bg-yellow-400 transition shadow-lg flex items-center gap-2 text-xs"
           >
-            <Plus size={16} /> + Add block
+            <Plus size={16} /> Add block
           </button>
         </div>
       </div>
@@ -398,18 +418,18 @@ export const TimetablePage: React.FC = () => {
           )}
         </div>
 
-        <div className="w-full overflow-x-auto touch-pan-x">
+        <div className="w-full overflow-x-auto overscroll-x-contain">
           <div className="min-w-max flex flex-col">
             <div className="flex flex-row border-b border-slate-800 shrink-0">
-              <div className="sticky left-0 z-30 w-20 shrink-0 bg-[#131C31] border-r border-slate-800 px-2 py-3 text-xs font-bold text-amber-400">
+              <div className="sticky left-0 z-30 w-[62px] shrink-0 bg-[#131C31] border-r border-slate-800 px-2 py-3 text-xs font-bold text-amber-400">
                 TIME
               </div>
               {DAYS.map(day => (
-                <div key={day} className="w-40 shrink-0 border-r border-slate-800 px-3 py-3 text-xs font-bold text-slate-300 text-center">
+                <div key={day} className="w-[102px] sm:w-36 shrink-0 border-r border-slate-800 px-3 py-3 text-xs font-bold text-slate-300 text-center">
                   {day}
                 </div>
               ))}
-              <div className="w-20 shrink-0 px-2 py-2 flex items-center justify-center">
+              <div className="w-16 shrink-0 px-2 py-2 flex items-center justify-center">
                 <div className="relative inline-block">
                   <button
                     type="button"
@@ -439,7 +459,7 @@ export const TimetablePage: React.FC = () => {
             </div>
 
             <div className="flex flex-row relative" style={{ height: `${visibleBands * PX_PER_HOUR}px` }}>
-              <div className="sticky left-0 z-20 w-20 shrink-0 bg-[#131C31] border-r border-slate-800">
+              <div className="sticky left-0 z-20 w-[62px] shrink-0 bg-[#131C31] border-r border-slate-800">
                 {Array.from({ length: visibleBands }, (_, i) => {
                   const mins = gridStartMinutes + i * 60;
                   return (
@@ -450,7 +470,7 @@ export const TimetablePage: React.FC = () => {
                 })}
               </div>
               {DAYS.map(day => (
-                <div key={day} className="relative w-40 shrink-0 border-r border-slate-800" onClick={e => handleCellClick(day, e)}>
+                <div key={day} className="relative w-[102px] sm:w-36 shrink-0 border-r border-slate-800" onClick={e => handleCellClick(day, e)}>
                   {Array.from({ length: visibleBands }).map((_, i) => (
                     <div key={i} className="h-16 border-b border-slate-800/60" />
                   ))}
@@ -466,10 +486,10 @@ export const TimetablePage: React.FC = () => {
                           onClick={e => handleBubbleClick(e, block)}
                           style={{
                             top: `${topFor(block.startTime)}px`,
-                            height: `${Math.max(36, heightFor(block.startTime, block.endTime))}px`,
+                            height: `${heightFor(block.startTime, block.endTime)}px`,
                           }}
                         >
-                          <div className={`p-3 rounded-2xl border ${style.bg} ${style.border} shadow-sm group transition hover:scale-[1.01]`}>
+                          <div className={`rounded-xl border p-1.5 overflow-hidden flex flex-col justify-between ${style.bg} ${style.border} shadow-sm group transition hover:scale-[1.01]`}>
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-1.5">
                                 <span className={`${style.dot} w-2 h-2 rounded-full`} />
@@ -489,7 +509,7 @@ export const TimetablePage: React.FC = () => {
                               )}
                             </div>
                             <p className="font-bold text-xs text-slate-100 line-clamp-2">{block.courseTitle}</p>
-                            <div className="mt-2 flex items-center gap-1 text-[10px] text-slate-400">
+                            <div className="mt-1.5 flex items-center gap-1 text-[10px] text-slate-400">
                               <MapPin size={12} className="shrink-0" />
                               <span className="truncate">{block.venue}</span>
                             </div>
@@ -518,6 +538,7 @@ export const TimetablePage: React.FC = () => {
           form={form}
           setField={setField}
           onSave={handleSaveBlock}
+          onClose={closeModals}
         />
       )}
 
@@ -527,7 +548,8 @@ export const TimetablePage: React.FC = () => {
           form={form}
           setField={setField}
           onSave={handleSaveBlock}
-          onDelete={() => { handleDeleteBlock(editingId || ''); }}
+          onClose={closeModals}
+          onDelete={() => { handleDeleteBlock(draftBlock?.id || ''); }}
         />
       )}
 
