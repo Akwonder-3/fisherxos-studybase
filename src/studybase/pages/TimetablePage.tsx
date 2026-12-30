@@ -32,18 +32,18 @@ const MIN_BANDS = 6;
 const MAX_BANDS = 26;
 
 const HIGH_CONTRAST_PALETTE = [
-  { bg: 'bg-amber-500/15', border: 'border-amber-500/40', text: 'text-amber-300', dot: 'bg-amber-400' },
-  { bg: 'bg-emerald-500/15', border: 'border-emerald-500/40', text: 'text-emerald-300', dot: 'bg-emerald-400' },
-  { bg: 'bg-sky-500/15', border: 'border-sky-500/40', text: 'text-sky-300', dot: 'bg-sky-400' },
-  { bg: 'bg-rose-500/15', border: 'border-rose-500/40', text: 'text-rose-300', dot: 'bg-rose-400' },
-  { bg: 'bg-purple-500/15', border: 'border-purple-500/40', text: 'text-purple-300', dot: 'bg-purple-400' },
-  { bg: 'bg-orange-500/15', border: 'border-orange-500/40', text: 'text-orange-300', dot: 'bg-orange-400' },
-  { bg: 'bg-indigo-500/15', border: 'border-indigo-500/40', text: 'text-indigo-300', dot: 'bg-indigo-400' },
-  { bg: 'bg-teal-500/15', border: 'border-teal-500/40', text: 'text-teal-300', dot: 'bg-teal-400' },
-  { bg: 'bg-cyan-500/15', border: 'border-cyan-500/40', text: 'text-cyan-300', dot: 'bg-cyan-400' },
-  { bg: 'bg-fuchsia-500/15', border: 'border-fuchsia-500/40', text: 'text-fuchsia-300', dot: 'bg-fuchsia-400' },
-  { bg: 'bg-lime-500/15', border: 'border-lime-500/40', text: 'text-lime-300', dot: 'bg-lime-400' },
-  { bg: 'bg-yellow-500/15', border: 'border-yellow-500/40', text: 'text-yellow-300', dot: 'bg-yellow-400' },
+  { bg: 'bg-amber-500/15', border: 'border-amber-500/40', text: 'text-amber-300', textTint: 'text-amber-100', dot: 'bg-amber-400' },
+  { bg: 'bg-emerald-500/15', border: 'border-emerald-500/40', text: 'text-emerald-300', textTint: 'text-emerald-100', dot: 'bg-emerald-400' },
+  { bg: 'bg-sky-500/15', border: 'border-sky-500/40', text: 'text-sky-300', textTint: 'text-sky-100', dot: 'bg-sky-400' },
+  { bg: 'bg-rose-500/15', border: 'border-rose-500/40', text: 'text-rose-300', textTint: 'text-rose-100', dot: 'bg-rose-400' },
+  { bg: 'bg-purple-500/15', border: 'border-purple-500/40', text: 'text-purple-300', textTint: 'text-purple-100', dot: 'bg-purple-400' },
+  { bg: 'bg-orange-500/15', border: 'border-orange-500/40', text: 'text-orange-300', textTint: 'text-orange-100', dot: 'bg-orange-400' },
+  { bg: 'bg-indigo-500/15', border: 'border-indigo-500/40', text: 'text-indigo-300', textTint: 'text-indigo-100', dot: 'bg-indigo-400' },
+  { bg: 'bg-teal-500/15', border: 'border-teal-500/40', text: 'text-teal-300', textTint: 'text-teal-100', dot: 'bg-teal-400' },
+  { bg: 'bg-cyan-500/15', border: 'border-cyan-500/40', text: 'text-cyan-300', textTint: 'text-cyan-100', dot: 'bg-cyan-400' },
+  { bg: 'bg-fuchsia-500/15', border: 'border-fuchsia-500/40', text: 'text-fuchsia-300', textTint: 'text-fuchsia-100', dot: 'bg-fuchsia-400' },
+  { bg: 'bg-lime-500/15', border: 'border-lime-500/40', text: 'text-lime-300', textTint: 'text-lime-100', dot: 'bg-lime-400' },
+  { bg: 'bg-yellow-500/15', border: 'border-yellow-500/40', text: 'text-yellow-300', textTint: 'text-yellow-100', dot: 'bg-yellow-400' },
 ];
 
 const getColorForCourse = (code: string) => {
@@ -594,7 +594,7 @@ export const TimetablePage: React.FC = () => {
                             height: `${heightFor(block.startTime, block.endTime)}px`,
                           }}
                         >
-                          <div className={`rounded-xl border border-current/30 box-border px-2 py-1.5 shadow-sm overflow-hidden ${style.bg} shadow-sm group transition`}>
+                          <div className={`z-10 rounded-2xl border-2 box-border overflow-hidden ${style.bg} ${style.border} shadow-sm group transition`}>
                             <div className="flex items-center justify-between gap-1">
                               <div className="flex items-center gap-1">
                                 <span className={`${style.dot} w-2 h-2 rounded-full`} />
@@ -613,7 +613,7 @@ export const TimetablePage: React.FC = () => {
                                 </button>
                               )}
                             </div>
-                            <p className="font-bold text-xs text-slate-100 line-clamp-2">{block.courseTitle}</p>
+                            <p className={`font-bold text-xs ${style.textTint} line-clamp-2`}>{block.courseTitle}</p>
                             <div className="mt-1 flex items-center gap-1 text-[10px] text-slate-400">
                               <MapPin size={12} className="shrink-0" />
                               <span className="truncate">{block.venue}</span>

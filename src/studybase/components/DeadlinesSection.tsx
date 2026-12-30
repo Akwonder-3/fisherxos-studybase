@@ -269,7 +269,7 @@ export const DeadlinesSection: React.FC = () => {
           deadlines.map(deadline => (
             <div
               key={deadline.id}
-              className={`group flex flex-col gap-3 p-3.5 rounded-xl border transition ${deadline.completed ? 'bg-slate-900/30 border-slate-800/60 opacity-60' : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'} min-w-0 cursor-pointer`}
+              className={`group flex flex-col gap-2 p-3 sm:p-4 rounded-xl border transition ${deadline.completed ? 'bg-slate-900/30 border-slate-800/60 opacity-60' : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'} min-w-0 cursor-pointer`}
               onClick={(e) => {
                 if ((e.target as HTMLElement).closest('button')) return;
                 openEditDeadline(deadline);
@@ -288,7 +288,7 @@ export const DeadlinesSection: React.FC = () => {
                   <h3 className={`text-base font-bold text-white ${deadline.completed ? 'line-through text-slate-400' : ''}`}>
                     {deadline.title}
                   </h3>
-                  <div className="flex items-center gap-2 mt-1.5">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 mt-1">
                     <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-300 font-mono text-[10px] font-bold border border-amber-500/20">
                       {deadline.course}
                     </span>
@@ -318,25 +318,23 @@ export const DeadlinesSection: React.FC = () => {
               </div>
 
               {deadline.thingsToDo.length > 0 && (
-                <div className="mt-2 space-y-1">
+                <ul className="mt-2 space-y-1 list-none">
                   {deadline.thingsToDo.map((thing, idx) => (
-                    <div
+                    <li
                       key={idx}
-                      className="flex items-center gap-1.5"
+                      className="flex items-start gap-2 text-xs text-slate-300 leading-snug"
                       onClick={(e) => {
                         e.stopPropagation();
                         toggleThingCompletion(deadline.id, thing.replace(/^~~|~~$/g, ''));
                       }}
                     >
-                      <span className={`w-[8px] h-[8px] rounded-full shrink-0 ${deadline.completed ? 'text-slate-400' : 'text-slate-300'} mt-0.5`}>
-                        {deadline.completed ? '' : '•'}
-                      </span>
-                      <span className={`text-xs ${deadline.completed ? 'text-slate-400 line-through' : 'text-slate-300'}`}>
+                      <span className={`mt-1.5 h-1.5 w-1.5 rounded-full shrink-0 ${deadline.completed ? 'bg-slate-400' : 'bg-white'}`} />
+                      <span className={`${deadline.completed ? 'text-slate-400 line-through' : ''}`}>
                         {thing.replace(/^~~|~~$/g, '')}
                       </span>
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
             </div>
           ))
