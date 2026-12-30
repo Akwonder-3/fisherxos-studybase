@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Calendar, Plus, Trash2, BookOpen, X, Grid, MapPin, User, ChevronUp, ChevronDown, Pencil } from 'lucide-react';
+import { Calendar, Plus, BookOpen, X, Grid, MapPin, User, ChevronUp, ChevronDown, Pencil } from 'lucide-react';
 import { useStudyBase } from '../context/StudyBaseContext';
 import { DeadlinesSection } from '../components/DeadlinesSection';
 
@@ -84,8 +84,6 @@ const minutesToTime = (totalMinutes: number) => {
   return `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${period}`;
 };
 
-const addMinutes = (t: string, minutes: number) => minutesToTime(timeToMinutes(t) + minutes);
-
 const closestTimeOption = (t: string) => {
   const target = timeToMinutes(t);
   return ALL_TIME_OPTIONS.reduce((best, option) => {
@@ -95,8 +93,8 @@ const closestTimeOption = (t: string) => {
 
 type TimetableForm = {
   day: string;
-  time: string;
-  duration: number;
+  startTime: string;
+  endTime: string;
   courseCode: string;
   courseTitle: string;
   venue: string;
@@ -105,124 +103,12 @@ type TimetableForm = {
 
 const DEFAULT_FORM: TimetableForm = {
   day: 'Monday',
-  time: '08:00 AM',
-  duration: 60,
+  startTime: '08:00 AM',
+  endTime: '09:00 AM',
   courseCode: 'NUR 315',
   courseTitle: 'Medical Surgical Nursing II',
   venue: 'Lecture Hall 3',
   lecturer: 'Dr. Serwaa Akoto',
-};
-
-const DURATION_OPTIONS = [
-  { minutes: 60, label: '1 hour' },
-  { minutes: 90, label: '1.5 hours' },
-  { minutes: 120, label: '2 hours' },
-];
-
-const TIME_PICKER_HOURS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
-const TIME_PICKER_MINUTES = ['00', '15', '30', '45'];
-const TIME_PICKER_PERIODS = ['AM', 'PM'];
-
-type TimePickerProps = {
-  value: string;
-  onChange: (timeStr: string) => void;
-  onClose: () => void;
-};
-
-const TimePicker: React.FC<TimePickerProps> = ({ value, onChange, onClose }) => {
-  const [hour, setHour] = useState<string>('');
-  const [minute, setMinute] = useState<string>('');
-  const [period, setPeriod] = useState<string>('');
-
-  useEffect(() => {
-    const parts = value.trim().split(' ');
-    if (parts.length >= 2) {
-      const hm = parts[0].split(':');
-      const hVal = hm[0] ? String(parseInt(hm[0], 10)) : '8';
-      setHour(hVal);
-      setMinute(hm[1] || '00');
-      setPeriod(parts[1]);
-    }
-  }, [value]);
-
-  const getTimeStr = () => {
-    const h = String(hour).padStart(2, '0');
-    return `${h}:${minute} ${period}`;
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-[#131C31] border border-white/10 rounded-3xl max-w-md w-full p-6 space-y-5 shadow-2xl animate-fadeIn">
-        <div className="flex items-center justify-between pb-3 border-b border-white/10">
-          <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
-            <Calendar className="text-[#EAB308]" size={20} /> Set Time
-          </h3>
-          <button type="button" onClick={onClose} className="p-1.5 bg-white/5 text-slate-400 hover:text-white rounded-xl">
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="space-y-3">
-          <div className="grid grid-cols-3 gap-2">
-            <div>
-              <div className="text-[10px] font-bold text-slate-400 uppercase mb-1.5">Hour</div>
-              <div className="grid grid-cols-3 gap-1">
-                {TIME_PICKER_HOURS.map(h => (
-                  <button
-                    key={h}
-                    type="button"
-                    onClick={() => setHour(h)}
-                    className={`py-1.5 rounded-lg text-xs font-bold transition ${hour === h ? 'bg-[#EAB308] text-[#0B1120]' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
-                  >
-                    {h}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] font-bold text-slate-400 uppercase mb-1.5">Minute</div>
-              <div className="grid grid-cols-2 gap-1">
-                {TIME_PICKER_MINUTES.map(m => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setMinute(m)}
-                    className={`py-1.5 rounded-lg text-xs font-bold transition ${minute === m ? 'bg-[#EAB308] text-[#0B1120]' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] font-bold text-slate-400 uppercase mb-1.5">Period</div>
-              <div className="flex gap-1">
-                {TIME_PICKER_PERIODS.map(p => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => setPeriod(p)}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition ${period === p ? 'bg-[#EAB308] text-[#0B1120]' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="pt-2 flex gap-2.5">
-            <button type="button" onClick={onClose} className="flex-1 py-2.5 bg-white/5 text-slate-300 hover:text-white text-xs rounded-xl transition border border-white/10">
-              Cancel
-            </button>
-            <button type="button" onClick={() => { onChange(getTimeStr()); onClose(); }} className="flex-1 py-2.5 bg-[#EAB308] text-[#0B1120] font-bold rounded-xl text-xs hover:bg-yellow-400 transition shadow-lg">
-              Save
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
 };
 
 type BlockFormProps = {
@@ -232,12 +118,9 @@ type BlockFormProps = {
   onSave: () => void;
   onClose: () => void;
   onDelete?: () => void;
-  isTimePickerOpen: boolean;
-  setIsTimePickerOpen: (open: boolean) => void;
-  onTimeChange: (timeStr: string) => void;
 };
 
-const BlockForm: React.FC<BlockFormProps> = ({ title, form, setField, onSave, onClose, onDelete, isTimePickerOpen, setIsTimePickerOpen, onTimeChange }) => (
+const BlockForm: React.FC<BlockFormProps> = ({ title, form, setField, onSave, onClose, onDelete }) => (
   <>
     <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-[#131C31] border border-white/10 rounded-3xl max-w-lg w-full p-6 space-y-5 shadow-2xl animate-fadeIn">
@@ -264,23 +147,22 @@ const BlockForm: React.FC<BlockFormProps> = ({ title, form, setField, onSave, on
             </div>
             <div>
               <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Start Time</label>
-              <button
-                type="button"
-                onClick={() => setIsTimePickerOpen(true)}
-                className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-mono focus:border-[#EAB308] focus:outline-none flex items-center justify-between"
-              >
-                <span>{form.time}</span>
-                <Calendar size={14} className="text-slate-400" />
-              </button>
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Duration</label>
               <select
-                value={String(form.duration)}
-                onChange={setField('duration')}
+                value={form.startTime}
+                onChange={setField('startTime')}
                 className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-mono focus:border-[#EAB308] focus:outline-none"
               >
-                {DURATION_OPTIONS.map(o => <option key={o.minutes} value={String(o.minutes)}>{o.label}</option>)}
+                {ALL_TIME_OPTIONS.map(t => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">End Time</label>
+              <select
+                value={form.endTime}
+                onChange={setField('endTime')}
+                className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-mono focus:border-[#EAB308] focus:outline-none"
+              >
+                {ALL_TIME_OPTIONS.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
             <div>
@@ -355,10 +237,6 @@ const BlockForm: React.FC<BlockFormProps> = ({ title, form, setField, onSave, on
         </form>
       </div>
     </div>
-
-    {isTimePickerOpen && (
-      <TimePicker value={form.time} onChange={onTimeChange} onClose={() => setIsTimePickerOpen(false)} />
-    )}
   </>
 );
 
@@ -386,7 +264,6 @@ export const TimetablePage: React.FC = () => {
 
   const [form, setForm] = useState<TimetableForm>(DEFAULT_FORM);
   const [draftBlock, setDraftBlock] = useState<ClassBlock | null>(null);
-  const [isTimePickerOpen, setIsTimePickerOpen] = useState<boolean>(false);
 
   const gridStartMinutes = timeToMinutes(GRID_START_TIME);
   const rowButtonRef = useRef<HTMLDivElement>(null);
@@ -395,13 +272,12 @@ export const TimetablePage: React.FC = () => {
     setForm(prev => ({ ...prev, [key]: e.target.value }));
   };
 
-  const handleTimeChange = (timeStr: string) => {
-    setForm(prev => ({ ...prev, time: timeStr }));
-  };
-
   const openAdd = (day: string, time: string) => {
     setDraftBlock(null);
-    setForm({ ...DEFAULT_FORM, day, time: closestTimeOption(time) });
+    const start = closestTimeOption(time);
+    const startMins = timeToMinutes(start);
+    const endMins = startMins + 60;
+    setForm({ ...DEFAULT_FORM, day, startTime: start, endTime: minutesToTime(endMins) });
     setIsAddModalOpen(true);
   };
 
@@ -409,8 +285,8 @@ export const TimetablePage: React.FC = () => {
     setDraftBlock(block);
     setForm({
       day: block.day,
-      time: block.startTime,
-      duration: Math.max(30, timeToMinutes(block.endTime) - timeToMinutes(block.startTime)),
+      startTime: block.startTime,
+      endTime: block.endTime,
       courseCode: block.courseCode,
       courseTitle: block.courseTitle,
       venue: block.venue,
@@ -426,13 +302,13 @@ export const TimetablePage: React.FC = () => {
     setIsEditModalOpen(false);
     setIsDetailsModalOpen(false);
     setDetailsBlock(null);
-    setIsTimePickerOpen(false);
   };
 
   const handleSaveBlock = () => {
     if (!form.courseCode.trim() || !form.courseTitle.trim()) return;
-    const startMinutes = timeToMinutes(form.time);
-    const endMinutes = startMinutes + form.duration;
+    if (timeToMinutes(form.startTime) >= timeToMinutes(form.endTime)) return;
+    const startMinutes = timeToMinutes(form.startTime);
+    const endMinutes = timeToMinutes(form.endTime);
     const conflict = classes.find(c => {
       if (c.day !== form.day) return false;
       if (draftBlock && c.id === draftBlock.id) return false;
@@ -447,8 +323,8 @@ export const TimetablePage: React.FC = () => {
     const block: ClassBlock = {
       id: draftBlock?.id || `cb_${Date.now()}`,
       day: form.day,
-      startTime: form.time,
-      endTime: addMinutes(form.time, form.duration),
+      startTime: form.startTime,
+      endTime: form.endTime,
       courseCode: form.courseCode,
       courseTitle: form.courseTitle,
       venue: form.venue,
@@ -468,12 +344,10 @@ export const TimetablePage: React.FC = () => {
   const handleAddRow = () => {
     setVisibleBands(prev => Math.min(prev + 1, MAX_BANDS));
     setRowPopoverOpen(false);
-    setRowPopoverOpen(false);
   };
 
   const handleRemoveRow = () => {
     setVisibleBands(prev => Math.max(prev - 1, MIN_BANDS));
-    setRowPopoverOpen(false);
     setRowPopoverOpen(false);
   };
 
@@ -484,7 +358,7 @@ export const TimetablePage: React.FC = () => {
   }, []);
 
   const topFor = (startTime: string) => ((timeToMinutes(startTime) - gridStartMinutes) / 60) * PX_PER_HOUR + 3;
-  const heightFor = (startTime: string, endTime: string) => Math.max(((timeToMinutes(endTime) - timeToMinutes(startTime)) / 60) * PX_PER_HOUR - 6, 32);
+  const heightFor = (startTime: string, endTime: string) => Math.max(((timeToMinutes(endTime) - timeToMinutes(startTime)) / 60) * PX_PER_HOUR - 4, 32);
 
   const handleCellClick = (day: string, e: React.MouseEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -549,7 +423,6 @@ export const TimetablePage: React.FC = () => {
                   e.stopPropagation();
                   captureRowButtonRect();
                   setRowPopoverOpen(!rowPopoverOpen);
-                  setRowPopoverOpen(false);
                 }}
               >
                 <button
@@ -594,36 +467,9 @@ export const TimetablePage: React.FC = () => {
                             height: `${heightFor(block.startTime, block.endTime)}px`,
                           }}
                         >
-                          <div className={`z-10 rounded-2xl border-2 box-border overflow-hidden ${style.bg} ${style.border} shadow-sm group transition`}>
-                            <div className="flex items-center justify-between gap-1">
-                              <div className="flex items-center gap-1">
-                                <span className={`${style.dot} w-2 h-2 rounded-full`} />
-                                <span className={`text-[10px] font-black uppercase tracking-wider ${style.text}`}>
-                                  {block.courseCode}
-                                </span>
-                              </div>
-                              {isEditMode && (
-                                <button
-                                  type="button"
-                                  onClick={e => { e.stopPropagation(); handleDeleteBlock(block.id); }}
-                                  className="p-1 bg-rose-500/20 text-rose-300 rounded-lg hover:bg-rose-500/40 transition"
-                                  title="Remove block"
-                                >
-                                  <Trash2 size={12} />
-                                </button>
-                              )}
-                            </div>
-                            <p className={`font-bold text-xs ${style.textTint} line-clamp-2`}>{block.courseTitle}</p>
-                            <div className="mt-1 flex items-center gap-1 text-[10px] text-slate-400">
-                              <MapPin size={12} className="shrink-0" />
-                              <span className="truncate">{block.venue}</span>
-                            </div>
-                            {block.lecturer && (
-                              <div className="mt-1 flex items-center gap-1 text-[10px] text-slate-400">
-                                <User size={12} className="shrink-0" />
-                                <span className="truncate max-w-[90px]">{block.lecturer}</span>
-                              </div>
-                            )}
+                          <div className={`z-20 rounded-xl border px-2.5 py-1.5 flex flex-col justify-center overflow-hidden shadow-sm ${style.bg} ${style.border} group transition`}>
+                            <p className="text-xs font-semibold truncate">{block.courseTitle}</p>
+                            <p className="text-[10px] opacity-80 truncate">{block.startTime} — {block.endTime}</p>
                           </div>
                         </div>
                       );
@@ -657,9 +503,6 @@ export const TimetablePage: React.FC = () => {
           setField={setField}
           onSave={handleSaveBlock}
           onClose={closeModals}
-          isTimePickerOpen={isTimePickerOpen}
-          setIsTimePickerOpen={setIsTimePickerOpen}
-          onTimeChange={handleTimeChange}
         />
       )}
 
@@ -671,9 +514,6 @@ export const TimetablePage: React.FC = () => {
           onSave={handleSaveBlock}
           onClose={closeModals}
           onDelete={() => { handleDeleteBlock(draftBlock?.id || ''); }}
-          isTimePickerOpen={isTimePickerOpen}
-          setIsTimePickerOpen={setIsTimePickerOpen}
-          onTimeChange={handleTimeChange}
         />
       )}
 

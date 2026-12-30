@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Clock, CheckCircle2, Plus, Trash2, X, Pencil, Calendar } from 'lucide-react';
+import { Clock, CheckCircle2, Plus, Trash2, X, Pencil } from 'lucide-react';
 import { format, differenceInDays, isToday, isPast, parseISO } from 'date-fns';
 
 interface Deadline {
@@ -13,116 +13,10 @@ interface Deadline {
 }
 
 const DEFAULT_DEADLINES: Deadline[] = [
-  { id: '1', title: 'Pathology Quiz', course: 'NUR 301', dueDate: new Date().toISOString().slice(0, 10), dueTime: '09:00', thingsToDo: ['Review chapters 5-8', 'Practice sample questions'], completed: false },
-  { id: '2', title: 'Care Plan Report', course: 'NUR 305', dueDate: new Date(Date.now() + 86400000 * 4).toISOString().slice(0, 10), dueTime: '14:00', thingsToDo: ['Draft patient assessment', 'Insert care plan table'], completed: false },
-  { id: '3', title: 'Pharmacology Case Study', course: 'NUR 303', dueDate: new Date(Date.now() - 86400000 * 1).toISOString().slice(0, 10), dueTime: '10:30', thingsToDo: ['Analyze drug interactions', 'Write summary'], completed: false },
+  { id: '1', title: 'Pathology Quiz', course: 'NUR 301', dueDate: new Date().toISOString().slice(0, 10), dueTime: '09:00', thingsToDo: ['Review chapters 5-8'], completed: false },
+  { id: '2', title: 'Care Plan Report', course: 'NUR 305', dueDate: new Date(Date.now() + 86400000 * 4).toISOString().slice(0, 10), dueTime: '14:00', thingsToDo: [], completed: false },
+  { id: '3', title: 'Pharmacology Case Study', course: 'NUR 303', dueDate: new Date(Date.now() - 86400000 * 1).toISOString().slice(0, 10), dueTime: '10:30', thingsToDo: ['Analyze drug interactions'], completed: false },
 ];
-
-const TIME_PICKER_HOURS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
-const TIME_PICKER_MINUTES = ['00', '15', '30', '45'];
-const TIME_PICKER_PERIODS = ['AM', 'PM'];
-
-type TimePickerProps = {
-  value: string;
-  onChange: (timeStr: string) => void;
-  onClose: () => void;
-};
-
-const TimePicker: React.FC<TimePickerProps> = ({ value, onChange, onClose }) => {
-  const [hour, setHour] = useState<string>('');
-  const [minute, setMinute] = useState<string>('');
-  const [period, setPeriod] = useState<string>('');
-
-  useEffect(() => {
-    const parts = value.trim().split(' ');
-    if (parts.length >= 2) {
-      const hm = parts[0].split(':');
-      const hVal = hm[0] ? String(parseInt(hm[0], 10)) : '8';
-      setHour(hVal);
-      setMinute(hm[1] || '00');
-      setPeriod(parts[1]);
-    }
-  }, [value]);
-
-  const getTimeStr = () => {
-    const h = String(hour).padStart(2, '0');
-    return `${h}:${minute} ${period}`;
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-[#131C31] border border-white/10 rounded-3xl max-w-md w-full p-6 space-y-5 shadow-2xl animate-fadeIn">
-        <div className="flex items-center justify-between pb-3 border-b border-white/10">
-          <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
-            <Calendar className="text-[#EAB308]" size={20} /> Set Time
-          </h3>
-          <button type="button" onClick={onClose} className="p-1.5 bg-white/5 text-slate-400 hover:text-white rounded-xl">
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="space-y-3">
-          <div className="grid grid-cols-3 gap-2">
-            <div>
-              <div className="text-[10px] font-bold text-slate-400 uppercase mb-1.5">Hour</div>
-              <div className="grid grid-cols-3 gap-1">
-                {TIME_PICKER_HOURS.map(h => (
-                  <button
-                    key={h}
-                    type="button"
-                    onClick={() => setHour(h)}
-                    className={`py-1.5 rounded-lg text-xs font-bold transition ${hour === h ? 'bg-[#EAB308] text-[#0B1120]' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
-                  >
-                    {h}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] font-bold text-slate-400 uppercase mb-1.5">Minute</div>
-              <div className="grid grid-cols-2 gap-1">
-                {TIME_PICKER_MINUTES.map(m => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setMinute(m)}
-                    className={`py-1.5 rounded-lg text-xs font-bold transition ${minute === m ? 'bg-[#EAB308] text-[#0B1120]' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <div className="text-[10px] font-bold text-slate-400 uppercase mb-1.5">Period</div>
-              <div className="flex gap-1">
-                {TIME_PICKER_PERIODS.map(p => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => setPeriod(p)}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition ${period === p ? 'bg-[#EAB308] text-[#0B1120]' : 'bg-white/5 text-slate-300 hover:bg-white/10'}`}
-                  >
-                    {p}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="pt-2 flex gap-2.5">
-            <button type="button" onClick={onClose} className="flex-1 py-2.5 bg-white/5 text-slate-300 hover:text-white text-xs rounded-xl transition border border-white/10">
-              Cancel
-            </button>
-            <button type="button" onClick={() => { onChange(getTimeStr()); onClose(); }} className="flex-1 py-2.5 bg-[#EAB308] text-[#0B1120] font-bold rounded-xl text-xs hover:bg-yellow-400 transition shadow-lg">
-              Save
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
 
 export const DeadlinesSection: React.FC = () => {
   const [deadlines, setDeadlines] = useState<Deadline[]>(() => {
@@ -134,7 +28,6 @@ export const DeadlinesSection: React.FC = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
   const [editingDeadline, setEditingDeadline] = useState<Deadline | null>(null);
-  const [isTimePickerOpen, setIsTimePickerOpen] = useState<boolean>(false);
 
   const [newTitle, setNewTitle] = useState<string>('Clinical Logbook Entry');
   const [newCourse, setNewCourse] = useState<string>('NUR 309');
@@ -164,6 +57,12 @@ export const DeadlinesSection: React.FC = () => {
     if (editingDeadline?.id === id) { setIsEditModalOpen(false); setEditingDeadline(null); }
   };
 
+  const addThing = (setThings: React.Dispatch<React.SetStateAction<string[]>>, setInput: React.Dispatch<React.SetStateAction<string>>, input: string, things: string[]) => {
+    if (!input.trim()) return;
+    setThings([...things, input.trim()]);
+    setInput('');
+  };
+
   const handleAddDeadline = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim() || !newCourse.trim()) return;
@@ -184,22 +83,6 @@ export const DeadlinesSection: React.FC = () => {
     setNewDueTime('09:00');
     setNewThingsToDo([]);
     setNewThingInput('');
-  };
-
-  const addThing = (setThings: React.Dispatch<React.SetStateAction<string[]>>, setInput: React.Dispatch<React.SetStateAction<string>>, input: string, things: string[]) => {
-    if (!input.trim()) return;
-    setThings([...things, input.trim()]);
-    setInput('');
-  };
-
-  const toggleThingCompletion = (deadlineId: string, thingText: string) => {
-    setDeadlines(prev => prev.map(d => {
-      if (d.id !== deadlineId) return d;
-      return {
-        ...d,
-        thingsToDo: d.thingsToDo.map(t => t === thingText ? `~~${thingText}~~` : t)
-      };
-    }));
   };
 
   const openEditDeadline = (deadline: Deadline) => {
@@ -234,16 +117,21 @@ export const DeadlinesSection: React.FC = () => {
   };
 
   const getStatusDisplay = (dateStr: string, timeStr: string, completed: boolean) => {
-    if (completed) return <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 font-bold text-[11px] border border-emerald-500/20">Completed</span>;
+    if (completed) return <span className="px-2 py-1 rounded-full bg-emerald-500/10 text-emerald-400 font-bold text-[10px] border border-emerald-500/20">Completed</span>;
     const d = parseISO(`${dateStr}T${timeStr || '00:00'}`);
     if (isPast(d) && !isToday(d)) {
-      return <span className="px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 font-bold text-[11px] border border-rose-500/30">Overdue</span>;
+      return <span className="px-2 py-1 rounded-full bg-rose-500/20 text-rose-300 font-bold text-[10px] border border-rose-500/30">overdue</span>;
     }
     if (isToday(d)) {
-      return <span className="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 font-bold text-[11px] border border-amber-500/30">Due Today</span>;
+      return <span className="px-2 py-1 rounded-full bg-amber-500/20 text-amber-300 font-bold text-[10px] border border-amber-500/30">Due Today</span>;
     }
     const diff = differenceInDays(d, new Date());
-    return <span className="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 font-bold text-[11px] border border-slate-700">Due in {diff}d</span>;
+    return <span className="px-2 py-1 rounded-full bg-slate-800 text-slate-300 font-bold text-[10px] border border-slate-700">Due in {diff}d</span>;
+  };
+
+  const formatShortDate = (dateStr: string, timeStr: string) => {
+    const d = parseISO(`${dateStr}T${timeStr || '00:00'}`);
+    return format(d, 'MMM d');
   };
 
   return (
@@ -260,7 +148,7 @@ export const DeadlinesSection: React.FC = () => {
         </button>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-2">
         {deadlines.length === 0 ? (
           <div className="text-center py-8 text-slate-500 text-xs bg-slate-900/40 rounded-xl border border-slate-800">
             No upcoming deadlines. All clear!
@@ -269,73 +157,60 @@ export const DeadlinesSection: React.FC = () => {
           deadlines.map(deadline => (
             <div
               key={deadline.id}
-              className={`group flex flex-col gap-2 p-3 sm:p-4 rounded-xl border transition ${deadline.completed ? 'bg-slate-900/30 border-slate-800/60 opacity-60' : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'} min-w-0 cursor-pointer`}
+              className={`group px-3.5 py-2.5 rounded-xl bg-[#131C31] border border-slate-800 flex items-center justify-between gap-2.5 min-w-0 cursor-pointer`}
               onClick={(e) => {
                 if ((e.target as HTMLElement).closest('button')) return;
                 openEditDeadline(deadline);
               }}
             >
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   onClick={(e) => { e.stopPropagation(); toggleComplete(deadline.id); }}
-                  className={`w-6 h-6 rounded-full shrink-0 transition flex items-center justify-center mt-0.5 ${deadline.completed ? 'bg-[#EAB308]' : 'bg-[#EAB308]/40 border border-[#EAB308]/40'}`}
+                  className={`w-5 h-5 rounded-full shrink-0 transition flex items-center justify-center border-2 border-amber-400 ${deadline.completed ? 'bg-[#EAB308]' : 'bg-transparent'}`}
                   title={deadline.completed ? 'Mark incomplete' : 'Mark complete'}
                 >
-                  {deadline.completed && <CheckCircle2 size={14} strokeWidth={3} fill="#0B1120" />}
+                  {deadline.completed && <CheckCircle2 size={10} strokeWidth={3} fill="#0B1120" />}
                 </button>
+              </div>
 
-                <div className="min-w-0 flex-1" onClick={(e) => e.stopPropagation()}>
-                  <h3 className={`text-base font-bold text-white ${deadline.completed ? 'line-through text-slate-400' : ''}`}>
-                    {deadline.title}
-                  </h3>
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 mt-1">
-                    <span className="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-300 font-mono text-[10px] font-bold border border-amber-500/20">
-                      {deadline.course}
-                    </span>
-                    <span className="text-[11px] text-slate-400 font-medium">
-                      {format(parseISO(`${deadline.dueDate}T${deadline.dueTime || '00:00'}`), 'MMM dd, yyyy')}
-                    </span>
-                    {getStatusDisplay(deadline.dueDate, deadline.dueTime, deadline.completed)}
+              <div className="flex-1 min-w-0" onClick={(e) => e.stopPropagation()}>
+                <h3 className={`text-sm font-semibold text-white truncate ${deadline.completed ? 'line-through text-slate-400' : ''}`}>
+                  {deadline.title}
+                </h3>
+                {deadline.thingsToDo.length > 0 && (
+                  <div className="mt-0.5 space-y-0.5">
+                    {deadline.thingsToDo.map((thing, idx) => (
+                      <div key={idx} className="flex items-start gap-1 text-xs text-amber-300/90 leading-snug">
+                        <span className="mt-1 h-1 w-1 rounded-full bg-white shrink-0" />
+                        <span className={deadline.completed ? 'line-through text-slate-400' : ''}>{thing}</span>
+                      </div>
+                    ))}
                   </div>
-                </div>
+                )}
+              </div>
 
-                <div className="flex items-start gap-1 shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="text-right">
+                  {getStatusDisplay(deadline.dueDate, deadline.dueTime, deadline.completed)}
+                  <div className="text-[10px] text-slate-500">{formatShortDate(deadline.dueDate, deadline.dueTime)}</div>
+                </div>
+                <div className="flex items-center gap-1">
                   <button
                     onClick={(e) => { e.stopPropagation(); openEditDeadline(deadline); }}
                     className="p-1 text-[#EAB308] hover:text-yellow-400 transition rounded-lg hover:bg-[#EAB308]/10"
                     title="Edit deadline"
                   >
-                    <Pencil size={14} />
+                    <Pencil size={12} />
                   </button>
                   <button
                     onClick={(e) => handleDelete(deadline.id, e)}
                     className="p-1 text-slate-500 hover:text-rose-400 transition rounded-lg hover:bg-slate-800"
                     title="Delete deadline"
                   >
-                    <Trash2 size={14} />
+                    <Trash2 size={12} />
                   </button>
                 </div>
               </div>
-
-              {deadline.thingsToDo.length > 0 && (
-                <ul className="mt-2 space-y-1 list-none">
-                  {deadline.thingsToDo.map((thing, idx) => (
-                    <li
-                      key={idx}
-                      className="flex items-start gap-2 text-xs text-slate-300 leading-snug"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleThingCompletion(deadline.id, thing.replace(/^~~|~~$/g, ''));
-                      }}
-                    >
-                      <span className={`mt-1.5 h-1.5 w-1.5 rounded-full shrink-0 ${deadline.completed ? 'bg-slate-400' : 'bg-white'}`} />
-                      <span className={`${deadline.completed ? 'text-slate-400 line-through' : ''}`}>
-                        {thing.replace(/^~~|~~$/g, '')}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
             </div>
           ))
         )}
@@ -407,14 +282,20 @@ export const DeadlinesSection: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Due Time</label>
-                  <button
-                    type="button"
-                    onClick={() => setIsTimePickerOpen(true)}
-                    className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-mono focus:border-[#EAB308] focus:outline-none flex items-center justify-between"
+                  <select
+                    value={newDueTime}
+                    onChange={e => setNewDueTime(e.target.value)}
+                    required
+                    className="w-full bg-[#0B1120] border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-mono focus:border-[#EAB308] focus:outline-none"
                   >
-                    <span>{newDueTime}</span>
-                    <Calendar size={14} className="text-slate-400" />
-                  </button>
+                    {[
+                      '06:00 AM','06:30 AM','07:00 AM','07:30 AM','08:00 AM','08:30 AM','09:00 AM','09:30 AM',
+                      '10:00 AM','10:30 AM','11:00 AM','11:30 AM','12:00 PM','12:30 PM','01:00 PM','01:30 PM',
+                      '02:00 PM','02:30 PM','03:00 PM','03:30 PM','04:00 PM','04:30 PM','05:00 PM','05:30 PM',
+                      '06:00 PM','06:30 PM','07:00 PM','07:30 PM','08:00 PM','08:30 PM','09:00 PM','09:30 PM',
+                      '10:00 PM'
+                    ].map(t => <option key={t} value={t}>{t}</option>)}
+                  </select>
                 </div>
               </div>
 
@@ -472,10 +353,6 @@ export const DeadlinesSection: React.FC = () => {
             </form>
           </div>
         </div>
-      )}
-
-      {isTimePickerOpen && (
-        <TimePicker value={newDueTime} onChange={setNewDueTime} onClose={() => setIsTimePickerOpen(false)} />
       )}
 
       {isEditModalOpen && editingDeadline && (
@@ -544,14 +421,20 @@ export const DeadlinesSection: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-1">Due Time</label>
-                  <button
-                    type="button"
-                    onClick={() => setIsTimePickerOpen(true)}
-                    className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-mono focus:border-[#EAB308] focus:outline-none flex items-center justify-between"
+                  <select
+                    value={editDueTime}
+                    onChange={e => setEditDueTime(e.target.value)}
+                    required
+                    className="w-full bg-[#0B1120] border border-slate-800 rounded-xl px-3 py-2.5 text-xs text-slate-100 font-mono focus:border-[#EAB308] focus:outline-none"
                   >
-                    <span>{editDueTime}</span>
-                    <Calendar size={14} className="text-slate-400" />
-                  </button>
+                    {[
+                      '06:00 AM','06:30 AM','07:00 AM','07:30 AM','08:00 AM','08:30 AM','09:00 AM','09:30 AM',
+                      '10:00 AM','10:30 AM','11:00 AM','11:30 AM','12:00 PM','12:30 PM','01:00 PM','01:30 PM',
+                      '02:00 PM','02:30 PM','03:00 PM','03:30 PM','04:00 PM','04:30 PM','05:00 PM','05:30 PM',
+                      '06:00 PM','06:30 PM','07:00 PM','07:30 PM','08:00 PM','08:30 PM','09:00 PM','09:30 PM',
+                      '10:00 PM'
+                    ].map(t => <option key={t} value={t}>{t}</option>)}
+                  </select>
                 </div>
               </div>
 
@@ -616,10 +499,6 @@ export const DeadlinesSection: React.FC = () => {
             </form>
           </div>
         </div>
-      )}
-
-      {isEditModalOpen && isTimePickerOpen && (
-        <TimePicker value={editDueTime} onChange={setEditDueTime} onClose={() => setIsTimePickerOpen(false)} />
       )}
     </div>
   );
