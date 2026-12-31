@@ -90,13 +90,6 @@ export const StudyBaseShell: React.FC<{ children: React.ReactNode; currentTab: V
             <span className="text-xs font-bold text-slate-200 hidden sm:inline">Hi, {userProfile.name ? userProfile.name.split(' ')[0] : 'Scholar'}</span>
           </button>
         </header>
-        <nav className="flex-1 px-4 space-y-1 overflow-y-auto">
-          {navItems.map(item => (
-            <button key={item.id} onClick={() => { onSelectTab(item.id); setIsSidebarOpen(false); }} className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl font-medium transition ${currentTab === item.id ? 'bg-[#EAB308] text-[#0B1120] shadow-lg font-bold' : theme === 'dark' ? 'text-slate-300 hover:bg-white/5' : 'text-slate-600 hover:bg-slate-100'}`}>
-              {item.icon}<span>{item.label}</span>
-            </button>
-          ))}
-        </nav>
 
         <div className="p-4 border-t border-inherit space-y-3">
           <div className="flex items-center justify-between text-xs text-slate-400 px-2">

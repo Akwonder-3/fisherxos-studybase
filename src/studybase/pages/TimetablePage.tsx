@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Calendar, Plus, BookOpen, X, Grid, MapPin, User, ChevronUp, ChevronDown, Pencil, Clock } from 'lucide-react';
 import { useStudyBase } from '../context/StudyBaseContext';
 import { DeadlinesSection } from '../components/DeadlinesSection';
@@ -16,7 +16,7 @@ interface ClassBlock {
 
 const ALL_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-const GRID_START_TIME = '06:00 AM';
+
 const GRID_END_TIME = '10:00 PM';
 const PX_PER_HOUR = 64;
 const MIN_BANDS = 6;
@@ -390,8 +390,8 @@ export const TimetablePage: React.FC = () => {
   const [isEditModalOpen, setIsEditModalOpen] = useState<boolean>(false);
   const [isDetailsModalOpen, setIsDetailsModalOpen] = useState<boolean>(false);
   const [visibleBands, setVisibleBands] = useState<number>(16);
+  const [gridStartTime, setGridStartTime] = useState<string>('06:00 AM');
   const [rowPopoverOpen, setRowPopoverOpen] = useState<boolean>(false);
-  const [rowButtonRect, setRowButtonRect] = useState<DOMRect | null>(null);
   const [detailsBlock, setDetailsBlock] = useState<ClassBlock | null>(null);
 
   const [form, setForm] = useState<TimetableForm>(DEFAULT_FORM);
@@ -399,8 +399,7 @@ export const TimetablePage: React.FC = () => {
   const [isTimePickerOpen, setIsTimePickerOpen] = useState<boolean>(false);
   const [editingTimeType, setEditingTimeType] = useState<'start' | 'end' | null>(null);
 
-  const gridStartMinutes = timeToMinutes(GRID_START_TIME);
-  const rowButtonRef = useRef<HTMLDivElement>(null);
+  const gridStartMinutes = timeToMinutes(gridStartTime);
 
   const setField = (key: keyof TimetableForm) => (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) => {
     setForm(prev => ({ ...prev, [key]: e.target.value }));
@@ -487,21 +486,33 @@ export const TimetablePage: React.FC = () => {
     setIsDetailsModalOpen(false);
   };
 
-  const handleAddRow = () => {
+  const handleAddEarliestRow = () => {
+    setGridStartTime(prev => {
+      const mins = timeToMinutes(prev) - 30;
+      if (mins < timeToMinutes('04:00 AM')) return prev;
+      return minutesToCompactTime(mins);
+    });
+    setRowPopoverOpen(false);
+  };
+
+  const handleDeleteEarliestRow = () => {
+    setGridStartTime(prev => {
+      const mins = timeToMinutes(prev) + 30;
+      if (mins > timeToMinutes('10:00 AM')) return prev;
+      return minutesToCompactTime(mins);
+    });
+    setRowPopoverOpen(false);
+  };
+
+  const handleAddLatestRow = () => {
     setVisibleBands(prev => Math.min(prev + 1, MAX_BANDS));
     setRowPopoverOpen(false);
   };
 
-  const handleRemoveRow = () => {
+  const handleDeleteLatestRow = () => {
     setVisibleBands(prev => Math.max(prev - 1, MIN_BANDS));
     setRowPopoverOpen(false);
   };
-
-  const captureRowButtonRect = useCallback(() => {
-    if (rowButtonRef.current) {
-      setRowButtonRect(rowButtonRef.current.getBoundingClientRect());
-    }
-  }, []);
 
   const topFor = (startTime: string) => ((timeToMinutes(startTime) - gridStartMinutes) / 60) * PX_PER_HOUR + 2;
   const heightFor = (startTime: string, endTime: string) => Math.max(((timeToMinutes(endTime) - timeToMinutes(startTime)) / 60) * PX_PER_HOUR - 4, 30);
@@ -526,7 +537,7 @@ export const TimetablePage: React.FC = () => {
   const handleCellClick = (day: string, e: React.MouseEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const minutes = gridStartMinutes + Math.round(((e.clientY - rect.top) / PX_PER_HOUR) * 60);
-    const clamped = Math.min(Math.max(minutes, timeToMinutes(GRID_START_TIME)), timeToMinutes(GRID_END_TIME));
+    const clamped = Math.min(Math.max(minutes, gridStartMinutes), timeToMinutes(GRID_END_TIME));
     openAdd(day, minutesToCompactTime(clamped));
   };
 
@@ -588,10 +599,8 @@ export const TimetablePage: React.FC = () => {
               ))}
               <div
                 className="w-16 shrink-0 px-2 py-2 flex items-center justify-center relative"
-                ref={rowButtonRef}
                 onClick={e => {
                   e.stopPropagation();
-                  captureRowButtonRect();
                   setRowPopoverOpen(!rowPopoverOpen);
                 }}
               >
@@ -609,7 +618,7 @@ export const TimetablePage: React.FC = () => {
             <div className="flex flex-row relative" style={{ height: `${visibleBands * PX_PER_HOUR}px` }}>
               <div className="sticky left-0 z-20 w-[62px] shrink-0 bg-[#131C31] border-r border-slate-800 hidden" />
               {ALL_DAYS.map(day => (
-                <div key={day} className="relative w-[102px] sm:w-36 shrink-0 border-r border-slate-800" onClick={e => handleCellClick(day, e)}>
+                <div key={day} className="relative overflow-hidden w-[102px] sm:w-36 shrink-0 border-r border-slate-800" onClick={e => handleCellClick(day, e)}>
                   {Array.from({ length: visibleBands }).map((_, i) => (
                     <div key={i} className="h-16 border-b border-slate-800/60" />
                   ))}
@@ -618,6 +627,8 @@ export const TimetablePage: React.FC = () => {
                     .sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime))
                     .map(block => {
                       const style = getColorForCourse(block.courseCode);
+                      const durationMins = timeToMinutes(block.endTime) - timeToMinutes(block.startTime);
+                      const isShort = durationMins <= 45;
                       return (
                         <div
                           key={block.id}
@@ -628,30 +639,27 @@ export const TimetablePage: React.FC = () => {
                             height: `${heightFor(block.startTime, block.endTime)}px`,
                           }}
                         >
-                          <div className={`z-20 rounded-xl border px-2 py-1 flex flex-col items-center justify-center text-center overflow-hidden ${style.bg} ${style.border} shadow-sm group transition`}>
-                            <p className="text-xs font-semibold leading-tight line-clamp-2 w-full">{block.courseTitle}</p>
-                            <p className="text-[10px] font-medium opacity-85 whitespace-nowrap mt-0.5">{formatTimeRange(block.startTime, block.endTime)}</p>
+                          <div className={`z-20 rounded-xl border flex flex-col items-center justify-center text-center overflow-hidden ${style.bg} ${style.border} shadow-sm group transition ${isShort ? 'px-1.5 py-0.5' : 'px-2 py-1'}`}>
+                            <p className={`text-xs font-semibold leading-tight line-clamp-2 w-full ${style.textTint}/70 ${isShort ? 'text-[10px] leading-none' : ''}`}>{block.courseTitle}</p>
+                            <p className={`text-[10px] font-medium ${style.textTint}/40 whitespace-nowrap ${isShort ? 'mt-0' : 'mt-0.5'}`}>{formatTimeRange(block.startTime, block.endTime)}</p>
                           </div>
                         </div>
                       );
                     })}
                 </div>
               ))}
+              <button
+                type="button"
+                onClick={() => { setDraftBlock(null); setIsAddModalOpen(true); }}
+                className="absolute top-1/2 right-4 -translate-y-1/2 z-30 flex flex-col items-center gap-1"
+              >
+                <div className="w-8 h-8 rounded-full bg-[#EAB308] text-[#0B1120] font-black flex items-center justify-center text-xs shadow-lg">
+                  <Plus size={14} />
+                </div>
+                <span className="text-[10px] font-bold text-slate-100">Add block</span>
+              </button>
             </div>
           </div>
-        </div>
-
-        <div className="flex justify-end pt-2">
-          <button
-            type="button"
-            onClick={() => { setDraftBlock(null); setIsAddModalOpen(true); }}
-            className="flex flex-col items-center gap-1"
-          >
-            <div className="w-8 h-8 rounded-full bg-[#EAB308] text-[#0B1120] font-black flex items-center justify-center text-xs shadow-lg">
-              <Plus size={14} />
-            </div>
-            <span className="text-[10px] font-bold text-slate-100">Add block</span>
-          </button>
         </div>
       </div>
 
@@ -738,38 +746,43 @@ export const TimetablePage: React.FC = () => {
         </div>
       )}
 
-      {rowPopoverOpen && rowButtonRect && (
-        <div
-          className="fixed z-50"
-          style={{
-            top: `${rowButtonRect.bottom + 6}px`,
-            left: `${rowButtonRect.left}px`,
-          }}
-        >
-          <div className="bg-[#131C31] border border-white/10 rounded-xl shadow-2xl p-2 w-48">
+      {rowPopoverOpen && (
+        <div className="fixed top-20 right-6 z-50">
+          <div className="bg-[#131C31] border border-white/10 rounded-2xl shadow-2xl p-1 w-64">
             <button
-              onClick={handleAddRow}
-              className="w-full text-left text-xs text-emerald-400 font-bold py-1.5 px-3 hover:bg-emerald-500/10 rounded-lg transition"
+              type="button"
+              onClick={() => setRowPopoverOpen(false)}
+              className="absolute top-2 right-2 p-1 rounded-lg bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white transition"
             >
-              ^ Add earliest row
+              <X size={16} />
             </button>
             <button
-              onClick={handleRemoveRow}
-              className="w-full text-left text-xs text-rose-400 font-bold py-1.5 px-3 hover:bg-rose-500/10 rounded-lg transition"
+              type="button"
+              onClick={handleAddEarliestRow}
+              className="w-full text-left text-xs text-emerald-400 font-bold py-2 px-3 hover:bg-emerald-500/10 rounded-lg transition"
             >
-              × Delete earliest row
+              <span className="mr-1">^</span> Add earliest row
             </button>
             <button
-              onClick={handleAddRow}
-              className="w-full text-left text-xs text-emerald-400 font-bold py-1.5 px-3 hover:bg-emerald-500/10 rounded-lg transition"
+              type="button"
+              onClick={handleDeleteEarliestRow}
+              className="w-full text-left text-xs text-rose-400 font-bold py-2 px-3 hover:bg-rose-500/10 rounded-lg transition"
             >
-              v Add latest row
+              <span className="mr-1">v</span> Delete earliest row
             </button>
             <button
-              onClick={handleRemoveRow}
-              className="w-full text-left text-xs text-rose-400 font-bold py-1.5 px-3 hover:bg-rose-500/10 rounded-lg transition"
+              type="button"
+              onClick={handleAddLatestRow}
+              className="w-full text-left text-xs text-emerald-400 font-bold py-2 px-3 hover:bg-emerald-500/10 rounded-lg transition"
             >
-              × Delete latest row
+              <span className="mr-1">v</span> Add latest row
+            </button>
+            <button
+              type="button"
+              onClick={handleDeleteLatestRow}
+              className="w-full text-left text-xs text-rose-400 font-bold py-2 px-3 hover:bg-rose-500/10 rounded-lg transition"
+            >
+              <span className="mr-1">^</span> Delete latest row
             </button>
           </div>
         </div>
