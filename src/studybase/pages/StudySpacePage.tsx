@@ -13,7 +13,10 @@ import {
   CheckCircle2, 
   Layers, 
   BrainCircuit,
-  Volume2
+  Volume2,
+  X,
+  Plus,
+  Settings,
 } from 'lucide-react';
 import { useStudyBase } from '../context/StudyBaseContext';
 import { askStudyBuddyAI } from '../config/geminiClient';
@@ -24,6 +27,14 @@ interface Flashcard {
   back: string;
   category: string;
 }
+
+interface RhythmTimer {
+  id: string;
+  label: string;
+  seconds: number;
+}
+
+type ChimeType = 'flip' | 'answer' | 'next';
 
 const DEFAULT_DECKS: Record<string, Flashcard[]> = {
   nursing: [
@@ -39,15 +50,79 @@ const DEFAULT_DECKS: Record<string, Flashcard[]> = {
   ]
 };
 
+const RhythmStepper: React.FC<{
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+}> = ({ label, value, onChange }) => {
+  const increment = () => onChange(value + 1);
+  const decrement = () => onChange(Math.max(1, value - 1));
+
+  return (
+    <div className="bg-[#0B1120] border border-white/10 rounded-xl p-3 space-y-2">
+      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+        {label}
+      </div>
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          onClick={decrement}
+          className="w-8 h-8 rounded-full bg-white/5 text-slate-300 flex items-center justify-center text-xs font-bold hover:bg-white/10"
+        >
+          <X size={12} />
+        </button>
+        <span className="text-xl font-bold text-slate-100 font-mono">{value}</span>
+        <button
+          type="button"
+          onClick={increment}
+          className="w-8 h-8 rounded-full bg-white/5 text-slate-300 flex items-center justify-center text-xs font-bold hover:bg-white/10"
+        >
+          <Plus size={12} />
+        </button>
+      </div>
+    </div>
+  );
+};
+
+const RhythmToggle: React.FC<{
+  label: string;
+  checked: boolean;
+  onChange: () => void;
+}> = ({ label, checked, onChange }) => (
+  <div className="flex items-center justify-between">
+    <span className="text-xs text-slate-300">{label}</span>
+    <button
+      type="button"
+      onClick={onChange}
+      aria-checked={checked}
+      className={`relative inline-block w-10 h-5 rounded-full border ${checked ? 'bg-[#EAB308] border-[#EAB308]' : 'bg-white/5 border-white/10'} focus:outline-none`}
+    >
+      <span className={`block w-3 h-3 rounded-full bg-[#0B1120] ${checked ? 'translate-x-5' : 'translate-x-0.5'} transition`} />
+    </button>
+  </div>
+);
+
 export const StudySpacePage: React.FC = () => {
   const { userProfile, incrementAiQuota } = useStudyBase();
-  
+   
   const [selectedDeckKey, setSelectedDeckKey] = useState<string>('nursing');
   const [decks, setDecks] = useState<Record<string, Flashcard[]>>(DEFAULT_DECKS);
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [isFlipped, setIsFlipped] = useState<boolean>(false);
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+
   const [isSlideshowPlaying, setIsSlideshowPlaying] = useState<boolean>(false);
   const [slideshowIntervalSec, setSlideshowIntervalSec] = useState<number>(5);
+
+  const [isRhythmModalOpen, setIsRhythmModalOpen] = useState<boolean>(false);
+  const [qToAnswerSec, setQToAnswerSec] = useState<number>(5);
+  const [answerToNextSec, setAnswerToNextSec] = useState<number>(8);
+  const [lessonMins, setLessonMins] = useState<number>(25);
+  const [breakMins, setBreakMins] = useState<number>(5);
+  const [autoSlideshow, setAutoSlideshow] = useState<boolean>(false);
+  const [autoLessonToBreak, setAutoLessonToBreak] = useState<boolean>(false);
+  const [customTimers, setCustomTimers] = useState<RhythmTimer[]>([]);
+
   const [isGeneratingAi, setIsGeneratingAi] = useState<boolean>(false);
   const [aiTopicInput, setAiTopicInput] = useState<string>('');
   const [aiPromptError, setAiPromptError] = useState<string>('');
@@ -59,24 +134,54 @@ export const StudySpacePage: React.FC = () => {
   const [customStudyMins, setCustomStudyMins] = useState<number>(25);
 
   const currentCards = decks[selectedDeckKey] || decks['nursing'] || [];
-  const slideshowTimerRef = useRef<NodeJS.Timeout | null>(null);
   const pomoTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
 
   useEffect(() => {
-    if (isSlideshowPlaying && currentCards.length > 0) {
-      slideshowTimerRef.current = setInterval(() => {
-        setIsFlipped(false);
-        setTimeout(() => {
-          setCurrentIndex((prev) => (prev + 1) % currentCards.length);
-        }, 300);
-      }, slideshowIntervalSec * 1000);
+    const cards = selectedCategory === 'All' ? currentCards : currentCards.filter((c) => c.category === selectedCategory);
+    if (cards.length === 0) {
+      setCurrentIndex(0);
+    } else if (currentIndex >= cards.length) {
+      setCurrentIndex(cards.length - 1);
+    }
+  }, [decks, selectedDeckKey, selectedCategory]);
+
+  useEffect(() => {
+    let timer: NodeJS.Timeout | null = null;
+    const running = (autoSlideshow || isSlideshowPlaying) && currentCards.length > 0;
+    if (!running) {
+      return;
+    }
+    const cards = selectedCategory === 'All' ? currentCards : currentCards.filter((c) => c.category === selectedCategory);
+    if (cards.length === 0) {
+      return;
+    }
+    const cycle = () => {
+      setIsFlipped(false);
+      playChime('flip');
+      timer = setTimeout(() => {
+        setIsFlipped(true);
+        playChime('answer');
+        timer = setTimeout(() => {
+          playChime('next');
+          setCurrentIndex((prev) => (prev + 1) % cards.length);
+          cycle();
+        }, answerToNextSec * 1000);
+      }, qToAnswerSec * 1000);
+    };
+    if (autoSlideshow) {
+      cycle();
     } else {
-      if (slideshowTimerRef.current) clearInterval(slideshowTimerRef.current);
+      setIsFlipped(false);
+      timer = setInterval(() => {
+        playChime('next');
+        setCurrentIndex((prev) => (prev + 1) % cards.length);
+      }, slideshowIntervalSec * 1000);
     }
     return () => {
-      if (slideshowTimerRef.current) clearInterval(slideshowTimerRef.current);
+      if (timer) clearTimeout(timer);
     };
-  }, [isSlideshowPlaying, slideshowIntervalSec, currentCards.length]);
+  }, [autoSlideshow, isSlideshowPlaying, slideshowIntervalSec, qToAnswerSec, answerToNextSec, currentCards, selectedCategory]);
 
   useEffect(() => {
     if (isPomoRunning) {
@@ -86,7 +191,13 @@ export const StudySpacePage: React.FC = () => {
             setIsPomoRunning(false);
             if (pomoMode === 'study') {
               setCompletedSessions((c) => c + 1);
-              alert('Pomodoro study session completed! Take a well-deserved break.');
+              if (autoLessonToBreak) {
+                setPomoMode('shortBreak');
+                setTimeLeft(breakMins * 60);
+                setIsPomoRunning(true);
+              } else {
+                alert('Pomodoro study session completed! Take a well-deserved break.');
+              }
             } else {
               alert('Break ended! Ready to resume studying?');
             }
@@ -101,19 +212,92 @@ export const StudySpacePage: React.FC = () => {
     return () => {
       if (pomoTimerRef.current) clearInterval(pomoTimerRef.current);
     };
-  }, [isPomoRunning, pomoMode]);
+  }, [isPomoRunning, pomoMode, autoLessonToBreak, breakMins]);
+
+  useEffect(() => {
+    const resume = () => {
+      const ctx = audioCtxRef.current;
+      if (ctx && ctx.state === 'suspended') {
+        ctx.resume();
+      }
+    };
+    window.addEventListener('mousedown', resume);
+    window.addEventListener('touchstart', resume);
+    return () => {
+      window.removeEventListener('mousedown', resume);
+      window.removeEventListener('touchstart', resume);
+    };
+  }, []);
+
+  const getAudioContext = (): AudioContext => {
+    if (!audioCtxRef.current) {
+      const win = window as unknown as {
+        AudioContext?: typeof AudioContext;
+        webkitAudioContext?: typeof AudioContext;
+      };
+      const Ctor = win.AudioContext || win.webkitAudioContext;
+      if (!Ctor) {
+        throw new Error('Web Audio API is not supported in this browser');
+      }
+      audioCtxRef.current = new Ctor();
+    }
+    return audioCtxRef.current;
+  };
+
+  const playChime = (type: ChimeType) => {
+    try {
+      const ctx = getAudioContext();
+      if (ctx.state === 'suspended') {
+        ctx.resume();
+      }
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      const now = ctx.currentTime;
+      const freqMap: Record<ChimeType, number[]> = {
+        flip: [520, 660],
+        answer: [700, 1050],
+        next: [880, 1100]
+      };
+      const freqs = freqMap[type];
+      osc.type = 'sine';
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+      if (freqs.length === 1) {
+        osc.frequency.setValueAtTime(freqs[0], now);
+      } else {
+        osc.frequency.setValueAtTime(freqs[0], now);
+        osc.frequency.linearRampToValueAtTime(freqs[1], now + 0.18);
+      }
+      osc.start(now);
+      osc.stop(now + 0.3);
+    } catch (err) {
+      console.warn('Web Audio chime unavailable', err);
+    }
+  };
+
+  const filteredCards = selectedCategory === 'All' ? currentCards : currentCards.filter((c) => c.category === selectedCategory);
+  const card = filteredCards[currentIndex];
+
+  const handleFlip = () => {
+    playChime(isFlipped ? 'flip' : 'answer');
+    setIsFlipped((prev) => !prev);
+  };
 
   const handleNextCard = () => {
     setIsFlipped(false);
+    playChime('next');
     setTimeout(() => {
-      setCurrentIndex((prev) => (prev + 1) % currentCards.length);
+      setCurrentIndex((prev) => (prev + 1) % filteredCards.length);
     }, 200);
   };
 
   const handlePrevCard = () => {
     setIsFlipped(false);
+    playChime('next');
     setTimeout(() => {
-      setCurrentIndex((prev) => (prev - 1 + currentCards.length) % currentCards.length);
+      setCurrentIndex((prev) => (prev - 1 + filteredCards.length) % filteredCards.length);
     }, 200);
   };
 
@@ -192,7 +376,7 @@ Provide 5 to 6 flashcards in strict JSON array format without any markdown wrapp
     setIsPomoRunning(false);
     setPomoMode(mode);
     if (mode === 'study') setTimeLeft(customStudyMins * 60);
-    else if (mode === 'shortBreak') setTimeLeft(5 * 60);
+    else if (mode === 'shortBreak') setTimeLeft(breakMins * 60);
     else setTimeLeft(15 * 60);
   };
 
@@ -202,8 +386,20 @@ Provide 5 to 6 flashcards in strict JSON array format without any markdown wrapp
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
+  const addCustomTimer = () => {
+    setCustomTimers((prev) => [...prev, { id: `ct_${Date.now()}`, label: `Custom Timer ${prev.length + 1}`, seconds: 60 }]);
+  };
+
+  const applyRhythm = () => {
+    setCustomStudyMins(lessonMins);
+    if (autoSlideshow) {
+      setIsSlideshowPlaying(true);
+    }
+    setIsRhythmModalOpen(false);
+  };
+
   return (
-    <div className="space-y-8 animate-fadeIn max-w-7xl mx-auto pb-12">
+    <div className="w-full max-w-full overflow-x-hidden px-4 sm:px-6 lg:px-8 space-y-8 animate-fadeIn pb-12">
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 bg-gradient-to-r from-[#131C31] to-[#0B1120] p-6 rounded-3xl border border-white/10 shadow-2xl">
         <div className="flex items-center gap-4">
           <div className="p-4 bg-[#EAB308] text-[#0B1120] rounded-2xl shadow-lg">
@@ -233,10 +429,10 @@ Provide 5 to 6 flashcards in strict JSON array format without any markdown wrapp
                 <h2 className="text-xl font-bold flex items-center gap-2">
                   <Layers className="text-[#EAB308]" size={22} /> Flashcard Slideshow & Review
                 </h2>
-                <p className="text-xs text-slate-400">Card {currentIndex + 1} of {currentCards.length} • Click card to flip</p>
+                <p className="text-xs text-slate-400">Card {currentIndex + 1} of {filteredCards.length} • Click card to flip</p>
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
                 <select 
                   value={selectedDeckKey} 
                   onChange={(e) => { setSelectedDeckKey(e.target.value); setCurrentIndex(0); setIsFlipped(false); }}
@@ -256,16 +452,43 @@ Provide 5 to 6 flashcards in strict JSON array format without any markdown wrapp
                 >
                   <Shuffle size={18} />
                 </button>
+
+                <button
+                  onClick={() => setIsRhythmModalOpen(true)}
+                  title="Session Rhythm"
+                  className="p-2 bg-white/5 hover:bg-white/10 rounded-xl text-slate-300 transition"
+                >
+                  <Settings size={18} />
+                </button>
               </div>
             </div>
 
+            <div className="flex flex-wrap gap-2 mt-3">
+              {['All', ...Array.from(new Set(currentCards.map((c) => c.category)))].map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition border ${selectedCategory === cat ? 'bg-[#EAB308] text-[#0B1120] border-[#EAB308]' : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'}`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
+            <div className="w-full bg-white/5 rounded-full h-1.5 mb-2 overflow-hidden">
+              <div className="bg-[#EAB308] h-full rounded-full transition-all duration-300" style={{ width: filteredCards.length ? Math.round(((currentIndex + 1) / filteredCards.length) * 100) : 0 }} />
+            </div>
+            <p className="text-xs text-slate-400 text-center">
+              Progress: {filteredCards.length ? Math.round(((currentIndex + 1) / filteredCards.length) * 100) : 0}%
+            </p>
+
             <div 
-              onClick={() => setIsFlipped(!isFlipped)}
+              onClick={handleFlip}
               className={`min-h-[260px] w-full bg-[#0B1120] border ${isFlipped ? 'border-[#EAB308]' : 'border-white/10'} rounded-2xl p-8 cursor-pointer flex flex-col justify-between shadow-inner transition-all duration-300 relative group`}
             >
               <div className="flex items-center justify-between text-xs text-slate-400">
                 <span className="px-2.5 py-1 bg-white/5 rounded-lg text-[#EAB308] font-bold uppercase tracking-wider">
-                  {currentCards[currentIndex]?.category || 'General'}
+                  {card?.category || 'General'}
                 </span>
                 <span className="flex items-center gap-1 text-slate-400 group-hover:text-[#EAB308] transition">
                   <RotateCw size={14} /> {isFlipped ? 'Showing Answer (Back)' : 'Showing Question (Front)'}
@@ -274,18 +497,18 @@ Provide 5 to 6 flashcards in strict JSON array format without any markdown wrapp
 
               <div className="my-8 text-center">
                 <h3 className="text-xl md:text-2xl font-bold tracking-tight text-slate-100">
-                  {isFlipped ? currentCards[currentIndex]?.back : currentCards[currentIndex]?.front}
+                  {isFlipped ? card?.back : card?.front}
                 </h3>
               </div>
 
               <div className="flex items-center justify-between text-xs text-slate-500 border-t border-white/5 pt-3">
-                <span>Card ID: {currentCards[currentIndex]?.id}</span>
+                <span>Card ID: {card?.id}</span>
                 <span className="text-[#EAB308] font-medium">Click anywhere on card to flip</span>
               </div>
             </div>
 
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 flex-wrap">
                 <button 
                   onClick={() => setIsSlideshowPlaying(!isSlideshowPlaying)}
                   className={`px-4 py-2.5 rounded-xl font-bold flex items-center gap-2 text-xs shadow-lg transition ${isSlideshowPlaying ? 'bg-rose-500 text-white hover:bg-rose-600' : 'bg-[#EAB308] text-[#0B1120] hover:bg-yellow-400'}`}
@@ -318,7 +541,7 @@ Provide 5 to 6 flashcards in strict JSON array format without any markdown wrapp
                   <ChevronLeft size={20} />
                 </button>
                 <span className="text-xs font-bold px-3 py-2 bg-white/5 rounded-xl text-slate-300">
-                  {currentIndex + 1} / {currentCards.length}
+                  {currentIndex + 1} / {filteredCards.length}
                 </span>
                 <button 
                   onClick={handleNextCard}
@@ -345,18 +568,18 @@ Provide 5 to 6 flashcards in strict JSON array format without any markdown wrapp
             <form onSubmit={handleGenerateAiDeck} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-2">Enter topic, course unit, or medical condition</label>
-                <div className="flex gap-2">
+                <div className="flex flex-col sm:flex-row gap-2">
                   <input 
                     type="text"
                     value={aiTopicInput}
                     onChange={(e) => setAiTopicInput(e.target.value)}
                     placeholder="e.g. Cardiovascular Pharmacology, Data Structures, Obstetric Nursing..."
-                    className="flex-1 bg-[#0B1120] border border-white/10 rounded-2xl px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-[#EAB308]"
+                    className="w-full sm:w-auto bg-[#0B1120] border border-white/10 rounded-2xl px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-[#EAB308]"
                   />
                   <button 
                     type="submit"
                     disabled={isGeneratingAi || !aiTopicInput.trim()}
-                    className="px-6 py-3 bg-[#EAB308] text-[#0B1120] font-bold rounded-2xl hover:bg-yellow-400 transition shadow-lg disabled:opacity-50 flex items-center gap-2 whitespace-nowrap text-sm"
+                    className="w-full sm:w-auto flex items-center justify-center gap-2 bg-[#EAB308] text-[#0B1120] font-bold rounded-2xl hover:bg-yellow-400 transition shadow-lg disabled:opacity-50 text-sm py-3 px-6"
                   >
                     {isGeneratingAi ? (
                       <>Generating...</>
@@ -470,6 +693,77 @@ Provide 5 to 6 flashcards in strict JSON array format without any markdown wrapp
           </div>
         </div>
       </div>
+
+      {isRhythmModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-[#131C31] border border-white/10 rounded-3xl max-w-md w-full p-6 space-y-5 shadow-2xl animate-fadeIn">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+                <Settings className="text-[#EAB308]" size={20} /> Session Rhythm
+              </h3>
+              <button type="button" onClick={() => setIsRhythmModalOpen(false)} className="p-1.5 bg-white/5 text-slate-400 hover:text-white rounded-xl">
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <RhythmStepper label="Question &rarr; Answer (sec)" value={qToAnswerSec} onChange={setQToAnswerSec} />
+              <RhythmStepper label="Answer &rarr; Next (sec)" value={answerToNextSec} onChange={setAnswerToNextSec} />
+              <RhythmStepper label="Lesson (min)" value={lessonMins} onChange={setLessonMins} />
+              <RhythmStepper label="Break (min)" value={breakMins} onChange={setBreakMins} />
+            </div>
+
+            <div className="space-y-3">
+              <RhythmToggle label="Automatic Slideshow" checked={autoSlideshow} onChange={() => setAutoSlideshow(!autoSlideshow)} />
+              <RhythmToggle label="Auto Lesson &rarr; Break" checked={autoLessonToBreak} onChange={() => setAutoLessonToBreak(!autoLessonToBreak)} />
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 mb-3">
+                <button
+                  type="button"
+                  onClick={addCustomTimer}
+                  className="flex items-center gap-1.5 text-xs font-bold text-[#EAB308] hover:text-[#EAB308]/80"
+                >
+                  <Plus size={14} /> Add Custom Timer
+                </button>
+              </div>
+              {customTimers.map((timer) => (
+                <div key={timer.id} className="flex items-center gap-2 bg-white/5 p-2 rounded-xl border border-white/10">
+                  <input
+                    type="text"
+                    value={timer.label}
+                    onChange={(e) => {
+                      setCustomTimers(prev => prev.map((t) => t.id === timer.id ? { ...t, label: e.target.value } : t));
+                    }}
+                    className="flex-1 bg-[#0B1120] border-none text-xs text-slate-200 outline-none placeholder:text-slate-500"
+                    placeholder="Timer label"
+                  />
+                  <RhythmStepper label="s" value={timer.seconds} onChange={(v) => {
+                    setCustomTimers(prev => prev.map((t) => t.id === timer.id ? { ...t, seconds: v } : t));
+                  }} />
+                  <button
+                    type="button"
+                    onClick={() => setCustomTimers(prev => prev.filter((t) => t.id !== timer.id))}
+                    className="p-1.5 bg-white/5 text-slate-400 hover:text-white rounded-xl"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="pt-3 flex gap-2.5">
+              <button type="button" onClick={() => setIsRhythmModalOpen(false)} className="flex-1 py-2.5 bg-white/5 text-slate-300 hover:text-white text-xs rounded-xl transition border border-white/10">
+                Close
+              </button>
+              <button type="button" onClick={applyRhythm} className="flex-1 py-2.5 bg-[#EAB308] text-[#0B1120] font-bold rounded-xl text-xs hover:bg-yellow-400 transition shadow-lg">
+                Apply Rhythm
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Sparkles, X, Send, Bot, User, Loader2 } from 'lucide-react';
+import { Sparkles, X, Send, Bot, User, Loader2, Trash2, MessageCircle, AlertCircle } from 'lucide-react';
 import { useStudyBase } from '../context/StudyBaseContext';
 import { askStudyBuddyAI } from '../config/geminiClient';
 
@@ -10,11 +10,18 @@ interface Message {
   timestamp: string;
 }
 
+const STARTER_PROMPTS = [
+  'Explain a tough topic from my course',
+  'Quiz me on my current semester',
+  'Summarize key nursing ethics principles'
+];
+
 export const StudyBuddyWidget: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const { userProfile, aiQuotaUsed, aiQuotaMax, incrementAiQuota } = useStudyBase();
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '1',
@@ -30,8 +37,22 @@ export const StudyBuddyWidget: React.FC = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isOpen]);
 
+  const clearChat = () => {
+    setMessages([
+      {
+        id: '1',
+        sender: 'ai',
+        text: `Chat cleared. Hello ${userProfile.name}! I'm StudyBuddy, your AI academic tutor. How can I assist with your studies today?`,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      }
+    ]);
+    setError(null);
+    setInput('');
+  };
+
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
     if (!input.trim() || loading) return;
 
     if (aiQuotaUsed >= aiQuotaMax) {
@@ -76,13 +97,16 @@ export const StudyBuddyWidget: React.FC = () => {
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
       setMessages(prev => [...prev, aiMsg]);
-    } catch {
+    } catch (err: any) {
+      const message = err?.message || String(err || 'Unknown error');
+      const readable = `StudyBuddy AI request failed: ${message}. Check your internet connection and confirm VITE_GEMINI_API_KEY is configured in .env.`;
+      setError(readable);
       setMessages(prev => [
         ...prev,
         {
           id: (Date.now() + 1).toString(),
           sender: 'ai',
-          text: "Sorry, I encountered an issue connecting to StudyBuddy AI.",
+          text: readable,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         }
       ]);
@@ -116,7 +140,12 @@ export const StudyBuddyWidget: React.FC = () => {
                   <p className="text-xs text-slate-400">{userProfile.institution} • {userProfile.level}</p>
                 </div>
               </div>
-              <button onClick={() => setIsOpen(false)} className="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-white/5 transition"><X className="h-5 w-5" /></button>
+              <div className="flex items-center gap-2">
+                <button onClick={clearChat} className="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-white/5 transition" title="Clear Chat">
+                  <Trash2 className="h-5 w-5" />
+                </button>
+                <button onClick={() => setIsOpen(false)} className="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-white/5 transition"><X className="h-5 w-5" /></button>
+              </div>
             </div>
 
             <div className="px-4 py-2 bg-[#0B1120]/50 border-b border-white/5 flex justify-between items-center text-xs text-slate-300">
@@ -124,7 +153,29 @@ export const StudyBuddyWidget: React.FC = () => {
               <span className="font-semibold text-[#10B981]">{aiQuotaUsed} / {aiQuotaMax} used</span>
             </div>
 
+            {error && (
+              <div className="px-4 my-2 p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-xs text-rose-300 leading-relaxed">
+                <span className="flex items-center gap-1"><AlertCircle size={14} className="text-rose-400" /> {error}</span>
+              </div>
+            )}
+
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+                <MessageCircle size={14} className="text-[#EAB308]" /> Starters
+              </div>
+              <div className="flex gap-2 flex-wrap">
+                {STARTER_PROMPTS.map(prompt => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => setInput(prompt)}
+                    disabled={loading}
+                    className="px-3 py-1.5 bg-[#0B1120] border border-white/10 rounded-xl text-xs text-slate-300 hover:border-[#EAB308] hover:text-white transition disabled:opacity-50"
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
               {messages.map(msg => (
                 <div key={msg.id} className={`flex items-start space-x-3 ${msg.sender === 'user' ? 'flex-row-reverse space-x-reverse' : ''}`}>
                   <div className={`p-2 rounded-xl shrink-0 ${msg.sender === 'user' ? 'bg-[#EAB308] text-[#0B1120]' : 'bg-[#0B1120] text-[#EAB308] border border-white/10'}`}>
@@ -163,3 +214,4 @@ export const StudyBuddyWidget: React.FC = () => {
     </>
   );
 };
+

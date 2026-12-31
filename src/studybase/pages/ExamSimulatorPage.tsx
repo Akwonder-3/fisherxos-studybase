@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { Award, Trophy, Sparkles, CheckCircle2, RotateCcw, Target, BookOpen, Layers, ShieldCheck, Flame, Loader2 } from 'lucide-react';
+import React, { useState, useCallback } from 'react';
+import { Award, Trophy, Sparkles, CheckCircle2, RotateCcw, Target, BookOpen, Layers, ShieldCheck, Flame, Loader2, Lock, AlertTriangle, RefreshCw } from 'lucide-react';
 import { useStudyBase } from '../context/StudyBaseContext';
 import { askStudyBuddyAI } from '../config/geminiClient';
+import { GHANA_FACULTIES } from '../config/ghanaAcademics';
 
 interface Question {
   id: string;
@@ -35,12 +36,19 @@ const DEFAULT_QUESTIONS: Question[] = [
   }
 ];
 
+const EXAM_CACHE_VERSION = 'v1';
+
+const getExamCacheKey = (mode: string, courseKey: string, difficulty: string, formatType: string) =>
+  `studybase_exam_${EXAM_CACHE_VERSION}_${mode}_${encodeURIComponent(courseKey)}_${difficulty}_${formatType}`;
+
 export const ExamSimulatorPage: React.FC = () => {
   const { userProfile } = useStudyBase();
 
   const [mode, setMode] = useState<'curriculum' | 'pasco' | 'council'>('curriculum');
   const [arenaType, setArenaType] = useState<'practice' | 'ranked'>('practice');
-  const [selectedCourse, setSelectedCourse] = useState<string>('NUR 301 - Pathophysiology & Adult Health');
+  const [selectedFaculty, setSelectedFaculty] = useState<string>('health');
+  const [selectedDepartment, setSelectedDepartment] = useState<string>('');
+  const [customCourse, setCustomCourse] = useState<string>('');
   const [customTopic, setCustomTopic] = useState<string>('');
   const [difficulty, setDifficulty] = useState<'Beginner' | 'Moderate' | 'Master'>('Moderate');
   const [formatType, setFormatType] = useState<'MCQ' | 'Fill-in' | 'Mixed'>('MCQ');
@@ -53,14 +61,62 @@ export const ExamSimulatorPage: React.FC = () => {
   const [score, setScore] = useState<number>(0);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'simulator' | 'leaderboard'>('simulator');
+  const [cachedHit, setCachedHit] = useState<boolean>(false);
+
+  const facultyOptions = GHANA_FACULTIES;
+  const departmentOptions = facultyOptions.find(f => f.id === selectedFaculty)?.departments ?? [];
+
+  const resolvedCourse = customCourse.trim()
+    ? customCourse.trim()
+    : (selectedDepartment ? `${selectedDepartment} - ${selectedFaculty.charAt(0).toUpperCase() + selectedFaculty.slice(1)}` : `${selectedFaculty.charAt(0).toUpperCase() + selectedFaculty.slice(1)} General`);
+
+  const courseKey = resolvedCourse + (customTopic.trim() ? ' | ' + customTopic.trim() : '');
+  const isPascoRanked = mode === 'pasco' && arenaType === 'ranked';
+
+  const loadCachedQuestions = useCallback((key: string): Question[] | null => {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      const entry = JSON.parse(raw);
+      if (entry && Array.isArray(entry.questions) && entry.questions.length > 0) {
+        return entry.questions as Question[];
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }, []);
+
+  const saveCachedQuestions = useCallback((key: string, qs: Question[]) => {
+    try {
+      localStorage.setItem(key, JSON.stringify({ questions: qs, generatedAt: Date.now() }));
+    } catch {
+      // storage quota or private mode: ignore cache write
+    }
+  }, []);
 
   const handleGenerateQuestions = async () => {
+    const cacheKey = getExamCacheKey(mode, courseKey, difficulty, formatType);
+    const cached = loadCachedQuestions(cacheKey);
+
     setIsGenerating(true);
-    const prompt = `Generate exactly 10 multiple-choice exam questions for tertiary students in Ghana studying ${selectedCourse}${customTopic ? ' focusing on ' + customTopic : ''}.
+    setCachedHit(!!cached);
+
+    if (cached) {
+      setQuestions(cached);
+      setIsStarted(true);
+      setCurrentIndex(0);
+      setSelectedAnswers({});
+      setIsSubmitted(false);
+      setIsGenerating(false);
+      return;
+    }
+
+    const prompt = `Generate exactly 10 exam questions for tertiary students in Ghana studying ${resolvedCourse}${customTopic.trim() ? ' focusing on ' + customTopic.trim() : ''}.
 Difficulty: ${difficulty}.
 Format: ${formatType}.
 Mode: ${mode.toUpperCase()}.
-Return JSON format as an array of objects with keys: id, question, options (array of 4 options), correctIndex (0-3 number), rationale.`;
+Return STRICT JSON only as an array of objects with keys: id, question, options (array of 4 strings), correctIndex (0-3 number), rationale. No markdown fences, no extra text.`;
 
     try {
       const response = await askStudyBuddyAI(prompt, {
@@ -71,7 +127,6 @@ Return JSON format as an array of objects with keys: id, question, options (arra
         semester: userProfile.semester || 'Semester 1'
       });
 
-      // Attempt parsing JSON from response
       const jsonMatch = response.match(/\[[\s\S]*\]/);
       if (jsonMatch) {
         const parsed = JSON.parse(jsonMatch[0]);
@@ -79,15 +134,17 @@ Return JSON format as an array of objects with keys: id, question, options (arra
           const formatted: Question[] = parsed.map((q: any, i: number) => ({
             id: 'gen_' + i,
             question: q.question || `Question ${i + 1}`,
-            options: q.options || ['Option A', 'Option B', 'Option C', 'Option D'],
-            correctIndex: typeof q.correctIndex === 'number' ? q.correctIndex : 0,
+            options: Array.isArray(q.options) && q.options.length === 4 ? q.options : ['Option A', 'Option B', 'Option C', 'Option D'],
+            correctIndex: typeof q.correctIndex === 'number' && q.correctIndex >= 0 && q.correctIndex <= 3 ? q.correctIndex : 0,
             rationale: q.rationale || 'Detailed Ghanaian clinical and academic standard rationale.'
           }));
           setQuestions(formatted);
+          saveCachedQuestions(cacheKey, formatted);
         }
       }
     } catch (err) {
       console.warn('AI generation fallback to default questions:', err);
+      setQuestions(DEFAULT_QUESTIONS);
     } finally {
       setIsGenerating(false);
       setIsStarted(true);
@@ -108,6 +165,14 @@ Return JSON format as an array of objects with keys: id, question, options (arra
     setScore(finalScore);
     setIsSubmitted(true);
   };
+
+  const toggleOption = (optIdx: number) => {
+    setSelectedAnswers(prev => ({ ...prev, [currentIndex]: optIdx }));
+  };
+
+  const currentQuestion = questions[currentIndex];
+  const userSelected = selectedAnswers[currentIndex];
+  const isCorrect = userSelected === currentQuestion.correctIndex;
 
   return (
     <div className="space-y-8 animate-fadeIn max-w-7xl mx-auto pb-16">
@@ -175,6 +240,10 @@ Return JSON format as an array of objects with keys: id, question, options (arra
               </div>
             ))}
           </div>
+
+          <div className="bg-[#0B1120] border border-white/10 rounded-2xl p-4 text-xs text-slate-400">
+            <span className="font-bold text-slate-200">Ranked Scoring Note:</span> Pasco mode in Ranked Arena earns <span className="text-rose-400 font-bold">0 ranked points</span> (anti-farming lock). Practice mode and Curriculum/Council modes earn full ranked credit.
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -212,23 +281,53 @@ Return JSON format as an array of objects with keys: id, question, options (arra
                         <ShieldCheck size={18} /> Council Licensure
                       </button>
                     </div>
+                    {mode === 'pasco' && (
+                      <div className="mt-2 p-2.5 bg-[#0B1120] border border-white/5 rounded-xl text-[10px] text-slate-400 flex items-center gap-2">
+                        <Lock size={12} className="text-slate-500" /> Pasco ranked arena earns 0 points (anti-farming lock)
+                      </div>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-[11px] font-extrabold text-slate-300 uppercase tracking-wider mb-1.5">Course Selector</label>
+                      <label className="block text-[11px] font-extrabold text-slate-300 uppercase tracking-wider mb-1.5">Faculty</label>
                       <select
-                        value={selectedCourse}
-                        onChange={e => setSelectedCourse(e.target.value)}
+                        value={selectedFaculty}
+                        onChange={e => { setSelectedFaculty(e.target.value); setSelectedDepartment(''); setCustomCourse(''); }}
                         className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 focus:border-[#EAB308] focus:outline-none"
                       >
-                        <option value="NUR 301 - Pathophysiology & Adult Health">NUR 301 - Pathophysiology & Adult Health</option>
-                        <option value="NUR 303 - Pharmacology in Nursing Care">NUR 303 - Pharmacology in Nursing Care</option>
-                        <option value="NUR 305 - Obstetric & Midwifery Practice">NUR 305 - Obstetric & Midwifery Practice</option>
-                        <option value="COM 301 - Data Structures & Algorithms">COM 301 - Data Structures & Algorithms</option>
-                        <option value="BUS 301 - Financial Accounting & Reporting">BUS 301 - Financial Accounting & Reporting</option>
-                        <option value="LAW 301 - Constitutional Law of Ghana">LAW 301 - Constitutional Law of Ghana</option>
+                        {facultyOptions.map(f => (
+                          <option key={f.id} value={f.id}>{f.name}</option>
+                        ))}
                       </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-extrabold text-slate-300 uppercase tracking-wider mb-1.5">Department / Program</label>
+                      <div className="relative">
+                        <select
+                          value={selectedDepartment}
+                          onChange={e => { setSelectedDepartment(e.target.value); setCustomCourse(''); }}
+                          className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 focus:border-[#EAB308] focus:outline-none"
+                        >
+                          <option value="">Select department</option>
+                          {departmentOptions.map(d => (
+                            <option key={d} value={d}>{d}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[11px] font-extrabold text-slate-300 uppercase tracking-wider mb-1.5">Custom Course Code (Optional)</label>
+                      <input
+                        type="text"
+                        value={customCourse}
+                        onChange={e => { setCustomCourse(e.target.value); setSelectedDepartment(''); }}
+                        placeholder="e.g. NUR 301 - Pathophysiology"
+                        className="w-full bg-[#0B1120] border border-white/10 rounded-xl px-3 py-2.5 text-xs text-slate-100 focus:border-[#EAB308] focus:outline-none"
+                      />
                     </div>
                     <div>
                       <label className="block text-[11px] font-extrabold text-slate-300 uppercase tracking-wider mb-1.5">Custom Topic (Optional)</label>
@@ -293,6 +392,12 @@ Return JSON format as an array of objects with keys: id, question, options (arra
                         <Flame size={16} className="text-amber-400" /> Ranked Arena ⚡
                       </button>
                     </div>
+                    {isPascoRanked && (
+                      <div className="mt-3 p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-[10px] text-rose-300 flex items-center gap-2">
+                        <AlertTriangle size={14} className="text-rose-400" />
+                        <span>Anti-farming lock: Pasco in Ranked Arena earns 0 ranked points.</span>
+                      </div>
+                    )}
                   </div>
 
                   <button
@@ -302,8 +407,17 @@ Return JSON format as an array of objects with keys: id, question, options (arra
                     className="w-full py-4 bg-[#EAB308] text-[#0B1120] font-black rounded-2xl text-sm hover:bg-yellow-400 transition shadow-xl flex items-center justify-center gap-2 mt-4"
                   >
                     {isGenerating ? <Loader2 size={20} className="animate-spin" /> : <Sparkles size={20} />}
-                    {isGenerating ? 'Generating 10-Question Batch via Gemini AI...' : 'Generate 10-Question Batch & Start Exam'}
+                    {isGenerating ? 'Generating 10-Question Batch via Gemini AI...' : (cachedHit ? 'Load Cached Batch & Start Exam' : 'Generate 10-Question Batch & Start Exam')}
                   </button>
+                  {cachedHit && (
+                    <button
+                      type="button"
+                      onClick={() => { setCachedHit(false); }}
+                      className="w-full py-2.5 mt-2 bg-white/5 border border-white/10 text-slate-300 text-xs font-bold rounded-xl hover:bg-white/10 transition"
+                    >
+                      <RefreshCw size={14} className="mr-1" /> Regenerate Fresh Batch
+                    </button>
+                  )}
                 </div>
               </div>
             ) : !isSubmitted ? (
@@ -313,7 +427,7 @@ Return JSON format as an array of objects with keys: id, question, options (arra
                     <span className="px-3 py-1 bg-[#EAB308]/20 text-[#EAB308] rounded-xl font-extrabold text-xs">
                       Question {currentIndex + 1} of {questions.length}
                     </span>
-                    <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">{selectedCourse}</span>
+                    <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">{resolvedCourse}</span>
                   </div>
                   <button type="button" onClick={() => setIsStarted(false)} className="text-xs text-slate-400 hover:text-white underline">
                     Change Setup
@@ -321,67 +435,87 @@ Return JSON format as an array of objects with keys: id, question, options (arra
                 </div>
 
                 <div className="space-y-4">
-                  <h3 className="text-lg md:text-xl font-black text-slate-100">{questions[currentIndex].question}</h3>
+                  <h3 className="text-lg md:text-xl font-black text-slate-100">{currentQuestion.question}</h3>
 
                   <div className="space-y-2.5 pt-2">
-                    {questions[currentIndex].options.map((opt, optIdx) => {
+                    {currentQuestion.options.map((opt, optIdx) => {
                       const isSelected = selectedAnswers[currentIndex] === optIdx;
+                      const isCorrectOpt = optIdx === currentQuestion.correctIndex;
                       return (
                         <button
                           key={optIdx}
                           type="button"
-                          onClick={() => setSelectedAnswers({ ...selectedAnswers, [currentIndex]: optIdx })}
-                          className={`w-full text-left p-4 rounded-2xl border text-sm font-medium transition flex items-center justify-between ${isSelected ? 'bg-[#EAB308]/20 border-[#EAB308] text-slate-100 font-bold shadow-md' : 'bg-[#0B1120] border-white/10 text-slate-300 hover:bg-white/5'}`}
+                          disabled={userSelected !== undefined}
+                          onClick={!userSelected ? () => toggleOption(optIdx) : undefined}
+                          className={`w-full text-left p-4 rounded-2xl border text-sm font-medium transition flex items-center justify-between ${() => {
+                            if (userSelected !== undefined) {
+                              if (isCorrectOpt) return 'bg-emerald-500/20 border-emerald-500 text-emerald-300 font-bold';
+                              if (isSelected) return 'bg-rose-500/20 border-rose-500 text-rose-300 font-bold';
+                              return 'bg-[#0B1120] border-white/10 text-slate-300';
+                            }
+                            if (isSelected) return 'bg-[#EAB308]/20 border-[#EAB308] text-slate-100 font-bold shadow-md';
+                            return 'bg-[#0B1120] border-white/10 text-slate-300 hover:bg-white/5';
+                          }}`}
                         >
                           <div className="flex items-center gap-3">
-                            <span className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-bold ${isSelected ? 'bg-[#EAB308] text-[#0B1120]' : 'bg-white/5 text-slate-400'}`}>
+                            <span className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-bold ${userSelected !== undefined ? (isCorrectOpt ? 'bg-emerald-500 text-[#0B1120]' : isSelected ? 'bg-rose-500 text-white' : 'bg-white/5 text-slate-400') : (isSelected ? 'bg-[#EAB308] text-[#0B1120]' : 'bg-white/5 text-slate-400')}`}>
                               {String.fromCharCode(65 + optIdx)}
                             </span>
                             <span>{opt}</span>
                           </div>
-                          {isSelected && <CheckCircle2 size={18} className="text-[#EAB308]" />}
+                          {userSelected !== undefined && isCorrectOpt && <CheckCircle2 size={18} className="text-emerald-400" />}
+                          {userSelected !== undefined && isSelected && !isCorrectOpt && <AlertTriangle size={18} className="text-rose-400" />}
                         </button>
                       );
                     })}
                   </div>
-                </div>
 
-                {arenaType === 'practice' && selectedAnswers[currentIndex] !== undefined && (
-                  <div className="p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl space-y-1.5 animate-fadeIn">
-                    <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs">
-                      <Sparkles size={16} /> Instant AI Rationale
+                  {arenaType === 'practice' && userSelected !== undefined && (
+                    <div className={`p-4 rounded-2xl space-y-1.5 animate-fadeIn ${isCorrect ? 'bg-emerald-500/10 border border-emerald-500/30' : 'bg-rose-500/10 border border-rose-500/30'}`}>
+                      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider">
+                        {isCorrect ? <CheckCircle2 size={14} className="text-emerald-400" /> : <AlertTriangle size={14} className="text-rose-400" />}
+                        <span className={`${isCorrect ? 'text-emerald-400' : 'text-rose-400'}`}>{isCorrect ? 'Correct Answer' : 'Incorrect Answer'}</span>
+                      </div>
+                      <div className="text-xs text-slate-300 leading-relaxed">
+                        <span className="font-bold text-slate-400">Rationale:</span> {currentQuestion.rationale}
+                      </div>
+                      {!isCorrect && (
+                        <div className="text-xs text-emerald-400 font-semibold mt-1">
+                          Correct option: <span className="text-slate-100">{String.fromCharCode(65 + currentQuestion.correctIndex)}. {currentQuestion.options[currentQuestion.correctIndex]}</span>
+                        </div>
+                      )}
                     </div>
-                    <p className="text-xs text-slate-300 leading-relaxed">{questions[currentIndex].rationale}</p>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between pt-4 border-t border-white/10">
-                  <button
-                    type="button"
-                    onClick={() => setCurrentIndex(p => Math.max(0, p - 1))}
-                    disabled={currentIndex === 0}
-                    className="px-5 py-2.5 bg-white/5 disabled:opacity-30 rounded-xl text-xs font-bold text-slate-300 hover:bg-white/10 transition"
-                  >
-                    Previous
-                  </button>
-
-                  {currentIndex < questions.length - 1 ? (
-                    <button
-                      type="button"
-                      onClick={() => setCurrentIndex(p => Math.min(questions.length - 1, p + 1))}
-                      className="px-6 py-2.5 bg-[#EAB308] text-[#0B1120] font-bold rounded-xl text-xs hover:bg-yellow-400 transition shadow"
-                    >
-                      Next Question
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={handleSubmitExam}
-                      className="px-6 py-2.5 bg-emerald-500 text-white font-bold rounded-xl text-xs hover:bg-emerald-600 transition shadow-lg"
-                    >
-                      Submit Exam Batch 🎯
-                    </button>
                   )}
+
+                  <div className="flex items-center justify-between pt-4 border-t border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => setCurrentIndex(p => Math.max(0, p - 1))}
+                      disabled={currentIndex === 0}
+                      className="px-5 py-2.5 bg-white/5 disabled:opacity-30 rounded-xl text-xs font-bold text-slate-300 hover:bg-white/10 transition"
+                    >
+                      Previous
+                    </button>
+
+                    {currentIndex < questions.length - 1 ? (
+                      <button
+                        type="button"
+                        disabled={userSelected === undefined}
+                        onClick={() => setCurrentIndex(p => Math.min(questions.length - 1, p + 1))}
+                        className={`px-6 py-2.5 bg-[#EAB308] text-[#0B1120] font-bold rounded-xl text-xs hover:bg-yellow-400 transition shadow ${userSelected === undefined ? 'opacity-50 cursor-not-allowed' : ''}`}
+                      >
+                        Next Question
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleSubmitExam}
+                        className="px-6 py-2.5 bg-emerald-500 text-white font-bold rounded-xl text-xs hover:bg-emerald-600 transition shadow-lg"
+                      >
+                        Submit Exam Batch 🎯
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             ) : (
@@ -397,6 +531,11 @@ Return JSON format as an array of objects with keys: id, question, options (arra
                   <div className="text-xs text-slate-400 font-bold mt-1">
                     {score >= 80 ? '🌟 Distinction / First Class' : score >= 60 ? '👍 Good Pass' : '📚 Needs Revision'}
                   </div>
+                  {isPascoRanked && (
+                    <div className="text-[10px] text-rose-400 font-bold mt-2">
+                      Ranked points earned: 0 (Pasco anti-farming lock active)
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex justify-center gap-3 pt-4">

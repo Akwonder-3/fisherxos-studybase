@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   FileText, 
+  FlaskConical,
   Plus, 
   Search, 
   Sparkles, 
@@ -78,6 +79,7 @@ export const NotePadPage: React.FC = () => {
   const [aiError, setAiError] = useState<string>('');
 
   const [activeToolTab, setActiveToolTab] = useState<'citation' | 'gpa' | 'lookup' | 'discipline'>('citation');
+  const [isToolboxOpen, setIsToolboxOpen] = useState<boolean>(false);
 
   const [citationStyle, setCitationStyle] = useState<'apa' | 'mla' | 'ieee' | 'harvard'>('apa');
   const [citAuthor, setCitAuthor] = useState<string>('Mensah, K.');
@@ -601,7 +603,10 @@ ${activeNote.content}`;
         </div>
       </div>
 
-      <div className="bg-[#131C31] border border-white/10 rounded-3xl p-6 md:p-8 shadow-2xl space-y-6">
+      {isToolboxOpen && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setIsToolboxOpen(false)}>
+          <div className="bg-[#131C31] border border-white/10 rounded-3xl p-6 md:p-8 shadow-2xl space-y-6 max-w-5xl w-full max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex justify-end"><button onClick={() => setIsToolboxOpen(false)} className="text-slate-400 hover:text-white">✕</button></div>
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-white/10 pb-6">
           <div className="flex items-center gap-3">
             <div className="p-3 bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-2xl shadow-md">
@@ -775,7 +780,13 @@ ${activeNote.content}`;
             {renderDisciplineContent()}
           </div>
         )}
-      </div>
+          </div>
+        </div>
+      )}
+
+      <button onClick={() => setIsToolboxOpen(true)} className="fixed left-4 bottom-4 z-40 p-4 bg-[#EAB308] text-[#0B1120] rounded-full shadow-2xl hover:bg-yellow-400 transition" title="Reference & Citation Toolbox">
+        <FlaskConical size={24} />
+      </button>
     </div>
   );
 };
